@@ -25,8 +25,9 @@
 # - Set SUPERSET_LOG_LEVEL=debug in docker/.env-local for detailed Superset logs
 # -----------------------------------------------------------------------
 x-superset-user: &superset-user root
-x-superset-volumes: &superset-volumes
+x-superset-volumes:
   # /app/pythonpath_docker will be appended to the PYTHONPATH in the final container
+  &superset-volumes
   - ./docker:/app/docker
   - ./superset:/app/superset
   - ./superset-core:/app/superset-core
@@ -55,7 +56,7 @@ services:
     image: nginx:latest
     restart: unless-stopped
     ports:
-      - "${NGINX_PORT:-80}:80"
+      - "${NGINX_PORT:-81}:81"
     extra_hosts:
       - "host.docker.internal:host-gateway"
     volumes:
@@ -79,7 +80,7 @@ services:
     image: postgres:17
     restart: unless-stopped
     ports:
-      - "127.0.0.1:${DATABASE_PORT:-5432}:5432"
+      - "${DATABASE_PORT:-5433}:5432"
     volumes:
       - db_home:/var/lib/postgresql/data
       - ./docker/docker-entrypoint-initdb.d:/docker-entrypoint-initdb.d
@@ -92,7 +93,7 @@ services:
         required: false
     build:
       <<: *common-build
-    command: ["/app/docker/docker-bootstrap.sh", "app"]
+    command: [ "/app/docker/docker-bootstrap.sh", "app" ]
     restart: unless-stopped
     ports:
       - ${SUPERSET_PORT:-8088}:8088
@@ -141,7 +142,7 @@ services:
   superset-init:
     build:
       <<: *common-build
-    command: ["/app/docker/docker-init.sh"]
+    command: [ "/app/docker/docker-init.sh" ]
     env_file:
       - path: docker/.env # default
         required: true
@@ -178,8 +179,8 @@ services:
       # Webpack dev server must bind to 0.0.0.0 to be accessible from outside the container
       WEBPACK_DEVSERVER_HOST: "0.0.0.0"
     ports:
-      - "127.0.0.1:${NODE_PORT:-9000}:9000"  # exposing the dynamic webpack dev server
-    command: ["/app/docker/docker-frontend.sh"]
+      - "127.0.0.1:${NODE_PORT:-9000}:9000" # exposing the dynamic webpack dev server
+    command: [ "/app/docker/docker-frontend.sh" ]
     env_file:
       - path: docker/.env # default
         required: true
@@ -190,7 +191,7 @@ services:
   superset-worker:
     build:
       <<: *common-build
-    command: ["/app/docker/docker-bootstrap.sh", "worker"]
+    command: [ "/app/docker/docker-bootstrap.sh", "worker" ]
     env_file:
       - path: docker/.env # default
         required: true
@@ -207,7 +208,7 @@ services:
     extra_hosts:
       - "host.docker.internal:host-gateway"
     healthcheck:
-      test: ["CMD-SHELL", "celery -A superset.tasks.celery_app:app inspect ping -d celery@$$HOSTNAME"]
+      test: [ "CMD-SHELL", "celery -A superset.tasks.celery_app:app inspect ping -d celery@$$HOSTNAME" ]
     # Bump memory limit if processing selenium / thumbnails on superset-worker
     # mem_limit: 2038m
     # mem_reservation: 128M
@@ -215,7 +216,7 @@ services:
   superset-worker-beat:
     build:
       <<: *common-build
-    command: ["/app/docker/docker-bootstrap.sh", "beat"]
+    command: [ "/app/docker/docker-bootstrap.sh", "beat" ]
     env_file:
       - path: docker/.env # default
         required: true
@@ -232,7 +233,7 @@ services:
   superset-tests-worker:
     build:
       <<: *common-build
-    command: ["/app/docker/docker-bootstrap.sh", "worker"]
+    command: [ "/app/docker/docker-bootstrap.sh", "worker" ]
     env_file:
       - path: docker/.env # default
         required: true
@@ -254,7 +255,7 @@ services:
     user: *superset-user
     volumes: *superset-volumes
     healthcheck:
-      test: ["CMD-SHELL", "celery inspect ping -A superset.tasks.celery_app:app -d celery@$$HOSTNAME"]
+      test: [ "CMD-SHELL", "celery inspect ping -A superset.tasks.celery_app:app -d celery@$$HOSTNAME" ]
 
 volumes:
   superset_home:
