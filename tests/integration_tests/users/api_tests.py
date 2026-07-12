@@ -19,12 +19,14 @@
 
 from unittest.mock import patch
 
-from superset import security_manager
+from werkzeug.security import check_password_hash
+
+from superset import db, security_manager
 from superset.utils import json, slack  # noqa: F401
 from tests.conftest import with_config
 from tests.integration_tests.base_tests import SupersetTestCase
 from tests.integration_tests.conftest import with_feature_flags
-from tests.integration_tests.constants import ADMIN_USERNAME
+from tests.integration_tests.constants import ADMIN_USERNAME, GAMMA_USERNAME
 
 meUri = "/api/v1/me/"  # noqa: N816
 AVATAR_URL = "/internal/avatar.png"
@@ -124,3 +126,48 @@ class TestUserApi(SupersetTestCase):
         mock.assert_called_once_with("admin@fab.org")
         assert response.status_code == 301
         assert response.headers["Location"] == AVATAR_URL
+
+
+class TestSecurityUserApi(SupersetTestCase):
+    def test_admin_can_reset_user_password(self):
+        target_user = security_manager.find_user(username=GAMMA_USERNAME)
+        original_password = target_user.password
+        new_password = "NewPassword123!"  # noqa: S105
+
+        try:
+            self.login(ADMIN_USERNAME)
+            response = self.client.post(
+                f"/api/v1/security/users/{target_user.id}/reset_password/",
+                json={"password": new_password},
+            )
+
+            assert response.status_code == 200
+            db.session.refresh(target_user)
+            assert check_password_hash(target_user.password, new_password)
+
+            self.logout()
+            login_response = self.login(GAMMA_USERNAME, new_password)
+            assert login_response.status_code == 200
+        finally:
+            target_user.password = original_password
+            db.session.commit()
+
+    def test_non_admin_cannot_reset_user_password(self):
+        target_user = security_manager.find_user(username=ADMIN_USERNAME)
+
+        self.login(GAMMA_USERNAME)
+        response = self.client.post(
+            f"/api/v1/security/users/{target_user.id}/reset_password/",
+            json={"password": "NewPassword123!"},  # noqa: S106
+        )
+
+        assert response.status_code == 403
+
+    def test_reset_user_password_requires_existing_user(self):
+        self.login(ADMIN_USERNAME)
+        response = self.client.post(
+            "/api/v1/security/users/999999/reset_password/",
+            json={"password": "NewPassword123!"},  # noqa: S106
+        )
+
+        assert response.status_code == 404

@@ -496,14 +496,13 @@ const config = {
         },
       },
       {
-        test: /node_modules\/(@deck\.gl|@luma\.gl).*\.js$/,
-        loader: 'imports-loader',
-        options: {
-          additionalCode: 'var module = module || {exports: {}};',
+        test: /node_modules\/geostyler\/.*\.js$/,
+        resolve: {
+          fullySpecified: false,
         },
       },
       {
-        test: /node_modules\/(geostyler|geostyler-openlayers-parser|geostyler-mapbox-parser|geostyler-sld-parser)\/.*\.js$/,
+        test: /\.m?js$/,
         resolve: {
           fullySpecified: false,
         },
@@ -537,11 +536,11 @@ const config = {
           isDevMode
             ? 'style-loader'
             : {
-                loader: MiniCssExtractPlugin.loader,
-                options: {
-                  publicPath: MINI_CSS_EXTRACT_PUBLICPATH,
-                },
+              loader: MiniCssExtractPlugin.loader,
+              options: {
+                publicPath: MINI_CSS_EXTRACT_PUBLICPATH,
               },
+            },
           {
             loader: 'css-loader',
             options: {
@@ -628,26 +627,26 @@ const config = {
   devtool: isDevMode ? 'eval-cheap-module-source-map' : false,
   watchOptions: isDevMode
     ? {
-        // Watch all plugin and package source directories
-        ignored: [
-          '**/node_modules',
-          '**/.git',
-          '**/lib',
-          '**/esm',
-          '**/dist',
-          '**/.temp_cache',
-          '**/coverage',
-          '**/*.test.*',
-          '**/*.stories.*',
-          '**/cypress-base',
-          '**/*.geojson',
-        ],
-        // Poll-based watching is needed in Docker/VM where native fs events
-        // don't propagate from host to container.
-        poll: 2000,
-        // Aggregate changes before rebuilding
-        aggregateTimeout: 500,
-      }
+      // Watch all plugin and package source directories
+      ignored: [
+        '**/node_modules',
+        '**/.git',
+        '**/lib',
+        '**/esm',
+        '**/dist',
+        '**/.temp_cache',
+        '**/coverage',
+        '**/*.test.*',
+        '**/*.stories.*',
+        '**/cypress-base',
+        '**/*.geojson',
+      ],
+      // Poll-based watching is needed in Docker/VM where native fs events
+      // don't propagate from host to container.
+      poll: 2000,
+      // Aggregate changes before rebuilding
+      aggregateTimeout: 500,
+    }
     : undefined,
 };
 

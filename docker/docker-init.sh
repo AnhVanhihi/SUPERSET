@@ -23,9 +23,9 @@ set -e
 /app/docker/docker-bootstrap.sh
 
 if [ "$SUPERSET_LOAD_EXAMPLES" = "yes" ]; then
-    STEP_CNT=4
+    STEP_CNT=6
 else
-    STEP_CNT=3
+    STEP_CNT=5
 fi
 
 echo_step() {
@@ -78,4 +78,35 @@ if [ "$SUPERSET_LOAD_EXAMPLES" = "yes" ]; then
         superset load_examples
     fi
     echo_step "4" "Complete" "Loading examples"
+    THUMB_STEP=5
+else
+    THUMB_STEP=4
 fi
+
+# Every stack start (including after a rebuild) wipes stale thumbnail
+# images from Redis, since a rebuild can change how screenshots render
+# (e.g. browser engine), then immediately re-queues a fresh capture for
+# every dashboard/chart. On top of this, a full recapture also runs on
+# its own every day at midnight (see the "thumbnails.refresh_all" beat
+# schedule), independent of restarts.
+echo_step "$THUMB_STEP" "Starting" "Flushing thumbnail cache in Redis"
+python3 - <<'PYEOF'
+import os
+
+import redis
+
+r = redis.Redis(
+    host=os.getenv("REDIS_HOST", "redis"),
+    port=int(os.getenv("REDIS_PORT", "6379")),
+    db=int(os.getenv("REDIS_RESULTS_DB", "1")),
+)
+keys = list(r.scan_iter("superset_thumbnail_*"))
+if keys:
+    r.delete(*keys)
+print(f"Deleted {len(keys)} thumbnail cache keys")
+PYEOF
+echo_step "$THUMB_STEP" "Complete" "Flushing thumbnail cache in Redis"
+
+echo_step "$((THUMB_STEP + 1))" "Starting" "Queuing thumbnail capture for all dashboards/charts"
+superset compute_thumbnails --asynchronous
+echo_step "$((THUMB_STEP + 1))" "Complete" "Queuing thumbnail capture for all dashboards/charts"

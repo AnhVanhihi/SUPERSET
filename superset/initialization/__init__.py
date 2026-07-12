@@ -174,6 +174,9 @@ class SupersetAppInitializer:  # pylint: disable=too-many-public-methods
         from superset.explore.form_data.api import ExploreFormDataRestApi
         from superset.explore.permalink.api import ExplorePermalinkRestApi
         from superset.extensions.view import ExtensionsView
+        from superset.factory_status.api import FactoryStatusRestApi
+        from superset.factory_status.task_configs_api import FactoryStatusTaskConfigsApi
+        from superset.factory_status.views import FactoryStatusView, FactoryStatusTaskConfigsView
         from superset.importexport.api import ImportExportRestApi
         from superset.queries.api import QueryRestApi
         from superset.queries.saved_queries.api import SavedQueryRestApi
@@ -263,6 +266,8 @@ class SupersetAppInitializer:  # pylint: disable=too-many-public-methods
         appbuilder.add_api(ExploreRestApi)
         appbuilder.add_api(ExploreFormDataRestApi)
         appbuilder.add_api(ExplorePermalinkRestApi)
+        appbuilder.add_api(FactoryStatusRestApi)
+        appbuilder.add_api(FactoryStatusTaskConfigsApi)
         appbuilder.add_api(ImportExportRestApi)
         appbuilder.add_api(QueryRestApi)
         appbuilder.add_api(ReportScheduleRestApi)
@@ -313,6 +318,14 @@ class SupersetAppInitializer:  # pylint: disable=too-many-public-methods
             icon="fa-database",
             category="Data",
             category_label=_("Data"),
+        )
+        appbuilder.add_link(
+            "Factory Status",
+            label=_("Factory Status"),
+            href=f"{app_root}/factory-status/",
+            icon="fa-industry",
+            category="",
+            category_icon="",
         )
         appbuilder.add_view(
             DashboardModelView,
@@ -447,6 +460,8 @@ class SupersetAppInitializer:  # pylint: disable=too-many-public-methods
         appbuilder.add_view_no_menu(EmbeddedView)
         appbuilder.add_view_no_menu(ExploreView)
         appbuilder.add_view_no_menu(ExplorePermalinkView)
+        appbuilder.add_view_no_menu(FactoryStatusView)
+        appbuilder.add_view_no_menu(FactoryStatusTaskConfigsView)
         appbuilder.add_view_no_menu(SavedQueryView)
         appbuilder.add_view_no_menu(SqllabView)
         appbuilder.add_view_no_menu(Superset)
@@ -536,6 +551,16 @@ class SupersetAppInitializer:  # pylint: disable=too-many-public-methods
             category_icon="",
             category="Manage",
             category_label=_("Manage"),
+        )
+
+        appbuilder.add_link(
+            "Factory Task Configs",
+            label=_("Factory Task Configs"),
+            href=f"{app_root}/factory-status-settings/task-configs/",
+            icon="fa-cog",
+            category="Manage",
+            category_label=_("Manage"),
+            cond=lambda: appbuilder.sm.is_admin(),
         )
 
         appbuilder.add_view(

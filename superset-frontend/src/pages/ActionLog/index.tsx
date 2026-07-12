@@ -17,6 +17,7 @@
  * under the License.
  */
 import { useMemo } from 'react';
+import dayjs from 'dayjs';
 import { t } from '@apache-superset/core/translation';
 import { css } from '@apache-superset/core/theme';
 import SubMenu, { SubMenuProps } from 'src/features/home/SubMenu';
@@ -40,10 +41,12 @@ export type ActionLogObject = {
   action: string;
   dttm: string | null;
   dashboard_id?: number;
+  dashboard_title?: string;
   slice_id?: number;
   json?: string;
   duration_ms?: number;
   referrer?: string;
+  ip?: string;
 };
 
 const PAGE_SIZE = 25;
@@ -127,6 +130,13 @@ function ActionLogList() {
         input: 'search',
         operator: ListViewFilterOperator.Equals,
       },
+      // {
+      //   Header: t('IP'),
+      //   key: 'ip',
+      //   id: 'ip',
+      //   input: 'search',
+      //   operator: ListViewFilterOperator.Contains,
+      // },
       {
         Header: t('Duration Ms'),
         key: 'duration_ms',
@@ -154,7 +164,7 @@ function ActionLogList() {
         Header: t('User'),
         Cell: ({
           row: {
-            original: { user },
+            original: { user, ip },
           },
         }: any) => {
           const username = user?.username ?? '';
@@ -163,12 +173,13 @@ function ActionLogList() {
             .join(' ');
 
           const displayName = fullName || username;
+          const label = ip ? `${displayName} (${ip})` : displayName;
 
           return (
             <Typography.Text
-              ellipsis={fullName ? { tooltip: { title: username } } : true}
+              ellipsis={{ tooltip: { title: `${username}${ip ? ` (${ip})` : ''}` } }}
             >
-              {displayName}
+              {label}
             </Typography.Text>
           );
         },
@@ -190,9 +201,16 @@ function ActionLogList() {
         hidden: false,
         Cell: ({
           row: {
-            original: { dashboard_id },
+            original: { dashboard_id, dashboard_title },
           },
-        }: any) => <span>{dashboard_id}</span>,
+        }: any) => {
+          if (!dashboard_id) return <span />;
+          return (
+            <span>
+              {dashboard_title ? `${dashboard_id} (${dashboard_title})` : dashboard_id}
+            </span>
+          );
+        },
       },
       {
         accessor: 'slice_id',
@@ -269,7 +287,9 @@ function ActionLogList() {
           row: {
             original: { dttm },
           },
-        }: any) => <span>{dttm}</span>,
+        }: any) => (
+          <span>{dttm ? dayjs(dttm).format('YYYY-MM-DD HH:mm:ss') : ''}</span>
+        ),
       },
     ],
     [],

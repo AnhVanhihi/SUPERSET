@@ -59,6 +59,51 @@ const config: ControlPanelConfig = {
             },
           },
         ],
+        [
+          {
+            name: 'defaultFillterTimeNow',
+            config: {
+              type: 'CheckboxControl',
+              label: t('Default to current time'),
+              default: false,
+              renderTrigger: true,
+              description: t(
+                'When checked, the filter defaults to today (00:00 to 23:59) on load.',
+              ),
+              mutuallyExclusiveWith: ['defaultFillterWeekNow', 'defaultFillterMonthNow'],
+            },
+          },
+        ],
+        [
+          {
+            name: 'defaultFillterWeekNow',
+            config: {
+              type: 'CheckboxControl',
+              label: t('Default to current week'),
+              default: false,
+              renderTrigger: true,
+              description: t(
+                'When checked, the filter defaults to the current week (Monday 00:00 to Sunday 23:59) on load.',
+              ),
+              mutuallyExclusiveWith: ['defaultFillterTimeNow', 'defaultFillterMonthNow'],
+            },
+          },
+        ],
+        [
+          {
+            name: 'defaultFillterMonthNow',
+            config: {
+              type: 'CheckboxControl',
+              label: t('Default to current month'),
+              default: false,
+              renderTrigger: true,
+              description: t(
+                'When checked, the filter defaults to the current month (1st to last day, 00:00 to 23:59) on load.',
+              ),
+              mutuallyExclusiveWith: ['defaultFillterTimeNow', 'defaultFillterWeekNow'],
+            },
+          },
+        ],
       ],
     },
   ],

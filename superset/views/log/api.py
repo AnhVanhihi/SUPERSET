@@ -23,10 +23,11 @@ from flask_appbuilder.models.sqla.filters import FilterRelationOneToManyEqual
 from flask_appbuilder.models.sqla.interface import SQLAInterface
 
 import superset.models.core as models
-from superset import event_logger, security_manager
+from superset import db, event_logger, security_manager
 from superset.constants import MODEL_API_RW_METHOD_PERMISSION_MAP
 from superset.daos.log import LogDAO
 from superset.exceptions import SupersetSecurityException
+from superset.models.dashboard import Dashboard
 from superset.superset_typing import FlaskResponse
 from superset.views.base_api import BaseSupersetModelRestApi, statsd_metrics
 from superset.views.log import LogMixin
@@ -57,6 +58,7 @@ class LogRestApi(LogMixin, BaseSupersetModelRestApi):
         "dashboard_id",
         "duration_ms",
         "referrer",
+        "ip",
     ]
     search_columns = [
         "user",
@@ -68,6 +70,7 @@ class LogRestApi(LogMixin, BaseSupersetModelRestApi):
         "dashboard_id",
         "duration_ms",
         "referrer",
+        "ip",
     ]
     search_filters = {
         "user": [FilterRelationOneToManyEqual],
@@ -94,6 +97,27 @@ class LogRestApi(LogMixin, BaseSupersetModelRestApi):
         if not self.is_enabled():
             return self.response_404()
         return None
+
+    def pre_get_list(self, data: dict[str, Any]) -> None:
+        # `dashboard_id` is not a real foreign key (logs must survive dashboard
+        # deletion), so we resolve the dashboard title with a separate lookup
+        # instead of a SQLAlchemy relationship: joining on a non-FK column
+        # confuses Flask-AppBuilder's automatic dotted-column join builder.
+        results = data.get("result", [])
+        dashboard_ids = {
+            item["dashboard_id"] for item in results if item.get("dashboard_id")
+        }
+        if not dashboard_ids:
+            return
+        titles = dict(
+            db.session.query(Dashboard.id, Dashboard.dashboard_title)
+            .filter(Dashboard.id.in_(dashboard_ids))
+            .all()
+        )
+        for item in results:
+            dashboard_id = item.get("dashboard_id")
+            if dashboard_id in titles:
+                item["dashboard_title"] = titles[dashboard_id]
 
     def get_user_activity_access_error(self, user_id: int) -> Optional[FlaskResponse]:
         try:

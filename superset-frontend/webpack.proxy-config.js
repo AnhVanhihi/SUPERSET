@@ -17,22 +17,29 @@
  * under the License.
  */
 const zlib = require('zlib');
-const { ZSTDDecompress } = require('simple-zstd');
+let ZSTDDecompress;
+
+try {
+  ({ ZSTDDecompress } = require('simple-zstd'));
+} catch (e) {
+  console.warn('zstd not installed, skipping zstd support');
+}
 
 const yargs = require('yargs');
 const { hideBin } = require('yargs/helpers');
 const parsedArgs = yargs(hideBin(process.argv)).parse();
 
 const parsedEnvArg = () => {
+  const { _, $0, env, ...cliArgs } = parsedArgs;
   let envArgs = {};
-  if (parsedArgs.env) {
-    envArgs = yargs(parsedArgs.env).argv;
+  if (typeof env === 'string' || Array.isArray(env)) {
+    envArgs = yargs(env).argv;
   }
-  return { ...process.env, ...envArgs };
+  return { ...process.env, ...cliArgs, ...envArgs };
 };
 const { supersetPort = 8088, superset: supersetUrl = null } = parsedEnvArg();
-const backend = (supersetUrl || `http://localhost:${supersetPort}`).replace(
-  '//+$/',
+const backend = (supersetUrl || `http://172.16.13.224:${supersetPort}`).replace(
+  /\/+$/,
   '',
 ); // strip ending backslash
 
@@ -129,7 +136,7 @@ function processHTML(proxyResponse, response) {
     uncompress = zlib.createBrotliDecompress();
   } else if (responseEncoding === 'deflate') {
     uncompress = zlib.createInflate();
-  } else if (responseEncoding === 'zstd') {
+  } else if (responseEncoding === 'zstd' && ZSTDDecompress) {
     uncompress = ZSTDDecompress();
   }
   if (uncompress) {
@@ -170,6 +177,9 @@ module.exports = newManifest => {
     changeOrigin: true,
     cookieDomainRewrite: '', // remove cookie domain
     selfHandleResponse: true, // so that the onProxyRes takes care of sending the response
+    onProxyReq(proxyRequest) {
+      proxyRequest.setHeader('accept-encoding', 'identity');
+    },
     onProxyRes(proxyResponse, request, response) {
       try {
         copyHeaders(proxyResponse, response);

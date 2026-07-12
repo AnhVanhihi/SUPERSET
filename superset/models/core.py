@@ -27,7 +27,7 @@ import textwrap
 from ast import literal_eval
 from contextlib import closing, contextmanager, nullcontext, suppress
 from copy import deepcopy
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 from functools import lru_cache
 from inspect import signature
 from typing import Any, Callable, cast, Optional, TYPE_CHECKING
@@ -1372,6 +1372,12 @@ class DatabaseUserOAuth2Tokens(Model, AuditMixinNullable):
     refresh_token = Column(encrypted_field_factory.create(Text), nullable=True)
 
 
+def vn_now() -> datetime:
+    """Current time in UTC+7 (Vietnam), stored as a naive timestamp so it
+    matches how the DB and the frontend display it (no timezone conversion)."""
+    return datetime.now(timezone(timedelta(hours=7))).replace(tzinfo=None)
+
+
 class Log(Model):  # pylint: disable=too-few-public-methods
     """ORM object used to log Superset actions to the database"""
 
@@ -1386,9 +1392,10 @@ class Log(Model):  # pylint: disable=too-few-public-methods
     user = relationship(
         security_manager.user_model, backref="logs", foreign_keys=[user_id]
     )
-    dttm = Column(DateTime, default=datetime.utcnow)
+    dttm = Column(DateTime, default=vn_now)
     duration_ms = Column(Integer)
     referrer = Column(String(1024))
+    ip = Column(String(45))
 
 
 class FavStarClassName(StrEnum):

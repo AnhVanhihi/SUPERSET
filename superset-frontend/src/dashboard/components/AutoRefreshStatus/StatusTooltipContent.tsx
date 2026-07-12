@@ -18,6 +18,11 @@
  */
 import { FC } from 'react';
 import { t, tn } from '@apache-superset/core/translation';
+import {
+  getNextRefreshDelayMs,
+  getRefreshFrequencyLabel,
+  isRefreshEnabled,
+} from 'src/dashboard/components/RefreshFrequency/RefreshFrequencySelect';
 import { AutoRefreshStatus } from '../../types/autoRefresh';
 
 export interface StatusTooltipContentProps {
@@ -81,8 +86,14 @@ const getNextRefreshInSeconds = (
   currentTime: number,
   refreshFrequency: number,
 ): number | null => {
-  if (refreshFrequency <= 0) {
+  if (!isRefreshEnabled(refreshFrequency)) {
     return null;
+  }
+
+  if (refreshFrequency < 0) {
+    return Math.ceil(
+      getNextRefreshDelayMs(refreshFrequency, new Date(currentTime)) / 1000,
+    );
   }
 
   if (lastAutoRefreshTime === null) {
@@ -113,7 +124,8 @@ export const StatusTooltipContent: FC<StatusTooltipContentProps> = ({
     refreshFrequency,
   );
 
-  const intervalLine = t('Auto refresh set to %s seconds', refreshFrequency);
+  const refreshFrequencyLabel = getRefreshFrequencyLabel(refreshFrequency);
+  const intervalLine = t('Auto refresh set to %s', refreshFrequencyLabel);
 
   const getUpdatedLine = (): string => {
     if (elapsedSeconds === null) {
@@ -154,10 +166,10 @@ export const StatusTooltipContent: FC<StatusTooltipContentProps> = ({
       line1 = getUpdatedLine();
       line2 = isPausedByTab
         ? t(
-            'Auto refresh paused - tab inactive (set to %s seconds)',
-            refreshFrequency,
+            'Auto refresh paused - tab inactive (set to %s)',
+            refreshFrequencyLabel,
           )
-        : t('Auto refresh paused (set to %s seconds)', refreshFrequency);
+        : t('Auto refresh paused (set to %s)', refreshFrequencyLabel);
       break;
     case AutoRefreshStatus.Success:
     case AutoRefreshStatus.Idle:

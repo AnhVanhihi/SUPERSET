@@ -203,7 +203,8 @@ export default function getControlItemsMap({
             >
               <Checkbox
                 disabled={controlItem.config.affectsDataMask && disabled}
-                onChange={checked => {
+                onChange={e => {
+                  const checked = e.target.checked;
                   if (controlItem.config.requiredFirst) {
                     setNativeFilterFieldValues(form, filterId, {
                       requiredFirst: {
@@ -215,6 +216,20 @@ export default function getControlItemsMap({
                   if (controlItem.config.resetConfig) {
                     setNativeFilterFieldValues(form, filterId, {
                       defaultDataMask: null,
+                    });
+                  }
+                  if (checked && controlItem.config.mutuallyExclusiveWith?.length) {
+                    const resetValues = Object.fromEntries(
+                      (controlItem.config.mutuallyExclusiveWith as string[]).map(
+                        (name: string) => [name, false],
+                      ),
+                    );
+                    setNativeFilterFieldValues(form, filterId, {
+                      controlValues: {
+                        ...formFilter?.controlValues,
+                        [controlItem.name]: true,
+                        ...resetValues,
+                      },
                     });
                   }
                   formChanged();

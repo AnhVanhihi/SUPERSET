@@ -406,6 +406,7 @@ class DBEventLogger(AbstractEventLogger):
                 duration_ms=duration_ms,
                 referrer=referrer,
                 user_id=user_id,
+                ip=request.remote_addr if request else None,
             )
             logs.append(log)
         try:

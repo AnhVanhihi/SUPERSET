@@ -32,7 +32,7 @@ import {
 import {
   styled,
   css,
-  SupersetTheme,
+  // SupersetTheme,
   useTheme,
 } from '@apache-superset/core/theme';
 import {
@@ -43,7 +43,10 @@ import {
   Typography,
   TelemetryPixel,
 } from '@superset-ui/core/components';
-import type { ItemType, MenuItem } from '@superset-ui/core/components/Menu';
+import type {
+  //  ItemType,
+  MenuItem
+} from '@superset-ui/core/components/Menu';
 import { ensureAppRoot } from 'src/utils/pathUtils';
 import { isEmbedded } from 'src/dashboard/util/isEmbedded';
 import { findPermission } from 'src/utils/findPermission';
@@ -528,45 +531,45 @@ const RightMenu = ({
         });
       }
 
-      if (navbarRight.version_string || navbarRight.version_sha) {
-        items.push({ type: 'divider', key: 'version-info-divider' });
+      // if (navbarRight.version_string || navbarRight.version_sha) {
+      //   items.push({ type: 'divider', key: 'version-info-divider' });
 
-        const aboutItem: ItemType = {
-          type: 'group',
-          label: t('About'),
-          key: 'about-section',
-          children: [
-            {
-              key: 'about-info',
-              style: { height: 'auto', minHeight: 'auto' },
-              label: (
-                <div
-                  css={(theme: SupersetTheme) => css`
-                    font-size: ${theme.fontSizeSM}px;
-                    color: ${theme.colorTextSecondary || theme.colorText};
-                    white-space: pre-wrap;
-                    padding: ${theme.sizeUnit}px ${theme.sizeUnit * 2}px;
-                  `}
-                >
-                  {[
-                    navbarRight.show_watermark &&
-                      t('Powered by Apache Superset'),
-                    navbarRight.version_string &&
-                      `${t('Version')}: ${navbarRight.version_string}`,
-                    navbarRight.version_sha &&
-                      `${t('SHA')}: ${navbarRight.version_sha}`,
-                    navbarRight.build_number &&
-                      `${t('Build')}: ${navbarRight.build_number}`,
-                  ]
-                    .filter(Boolean)
-                    .join('\n')}
-                </div>
-              ),
-            },
-          ],
-        };
-        items.push(aboutItem);
-      }
+      //   const aboutItem: ItemType = {
+      //     type: 'group',
+      //     label: t('About'),
+      //     key: 'about-section',
+      //     children: [
+      //       {
+      //         key: 'about-info',
+      //         style: { height: 'auto', minHeight: 'auto' },
+      //         label: (
+      //           <div
+      //             css={(theme: SupersetTheme) => css`
+      //               font-size: ${theme.fontSizeSM}px;
+      //               color: ${theme.colorTextSecondary || theme.colorText};
+      //               white-space: pre-wrap;
+      //               padding: ${theme.sizeUnit}px ${theme.sizeUnit * 2}px;
+      //             `}
+      //           >
+      //             {[
+      //               navbarRight.show_watermark &&
+      //                 t('Powered by Apache Superset'),
+      //               navbarRight.version_string &&
+      //                 `${t('Version')}: ${navbarRight.version_string}`,
+      //               navbarRight.version_sha &&
+      //                 `${t('SHA')}: ${navbarRight.version_sha}`,
+      //               navbarRight.build_number &&
+      //                 `${t('Build')}: ${navbarRight.build_number}`,
+      //             ]
+      //               .filter(Boolean)
+      //               .join('\n')}
+      //           </div>
+      //         ),
+      //       },
+      //     ],
+      //   };
+      //   items.push(aboutItem);
+      // }
       return items;
     };
 
@@ -797,7 +800,7 @@ class RightMenuErrorWrapper extends PureComponent<RightMenuProps> {
     return { hasError: true };
   }
 
-  noop = () => {};
+  noop = () => { };
 
   render() {
     if (this.state.hasError) {

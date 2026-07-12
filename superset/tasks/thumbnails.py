@@ -23,7 +23,7 @@ from typing import cast, Optional
 from flask import current_app
 
 from superset import security_manager, thumbnail_cache
-from superset.extensions import celery_app
+from superset.extensions import celery_app, db
 from superset.security.guest_token import GuestToken
 from superset.tasks.utils import get_executor
 from superset.utils.core import override_user
@@ -150,3 +150,23 @@ def cache_dashboard_screenshot(  # pylint: disable=too-many-arguments
             cache_key=cache_key,
             force=force,
         )
+
+
+@celery_app.task(name="refresh_all_thumbnails")
+def refresh_all_thumbnails() -> None:
+    """Recompute thumbnails for every dashboard and chart.
+
+    Runs once a day (see CeleryConfig.beat_schedule) instead of on every
+    worker/init startup, so the bulk capture load doesn't compete with
+    users viewing dashboards during the day.
+    """
+    # pylint: disable=import-outside-toplevel
+    from superset.models.dashboard import Dashboard
+    from superset.models.slice import Slice
+
+    for (dashboard_id,) in db.session.query(Dashboard.id).all():
+        cache_dashboard_thumbnail.delay(
+            current_user=None, dashboard_id=dashboard_id, force=True
+        )
+    for (chart_id,) in db.session.query(Slice.id).all():
+        cache_chart_thumbnail.delay(current_user=None, chart_id=chart_id, force=True)

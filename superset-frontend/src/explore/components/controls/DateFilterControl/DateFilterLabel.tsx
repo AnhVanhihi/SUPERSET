@@ -16,13 +16,14 @@
  * specific language governing permissions and limitations
  * under the License.
  */
-import { ReactNode, useState, useEffect, useMemo } from 'react';
+import { ReactNode, useState, useEffect } from 'react';
 import { t } from '@apache-superset/core/translation';
 import {
   NO_TIME_RANGE,
   useCSSTextTruncation,
   fetchTimeRange,
 } from '@superset-ui/core';
+import { extendedDayjs, type Dayjs } from '@superset-ui/core/utils/dates';
 import {
   css,
   styled,
@@ -34,7 +35,8 @@ import {
   Constants,
   Divider,
   Tooltip,
-  Select,
+  RangePicker,
+  type RangePickerProps,
 } from '@superset-ui/core/components';
 import ControlHeader from 'src/explore/components/ControlHeader';
 import { Icons } from '@superset-ui/core/components/Icons';
@@ -42,25 +44,51 @@ import { useDebouncedEffect } from 'src/explore/exploreUtils';
 import { noOp } from 'src/utils/common';
 import ControlPopover from '../ControlPopover/ControlPopover';
 
-import { DateFilterControlProps, FrameType } from './types';
-import {
-  DateFilterTestKey,
-  FRAME_OPTIONS,
-  guessFrame,
-  useDefaultTimeFilter,
-} from './utils';
-import {
-  CommonFrame,
-  CalendarFrame,
-  CustomFrame,
-  AdvancedFrame,
-  DateLabel,
-} from './components';
-import { CurrentCalendarFrame } from './components/CurrentCalendarFrame';
+import { DateFilterControlProps } from './types';
+import { DateFilterTestKey, DAYJS_FORMAT, useDefaultTimeFilter } from './utils';
+import { DateLabel } from './components';
 
-const StyledRangeType = styled(Select)`
-  width: 272px;
-`;
+const TIME_RANGE_DISPLAY_FORMAT = 'YYYY-MM-DD HH:mm:ss';
+const TIME_RANGE_SEPARATOR = ' : ';
+type RangePickerValue = Parameters<
+  NonNullable<RangePickerProps['onCalendarChange']>
+>[0];
+
+const disabledDate: RangePickerProps['disabledDate'] = () => false;
+const disabledRangeTime: RangePickerProps['disabledTime'] = () => ({});
+
+const parseDateTime = (dateTime: string): Dayjs => {
+  const parsedDateTime = extendedDayjs(dateTime, DAYJS_FORMAT, true);
+  if (parsedDateTime.isValid()) {
+    return parsedDateTime;
+  }
+  const displayParsedDateTime = extendedDayjs(
+    dateTime,
+    TIME_RANGE_DISPLAY_FORMAT,
+    true,
+  );
+  return displayParsedDateTime.isValid()
+    ? displayParsedDateTime
+    : extendedDayjs(dateTime).startOf('second');
+};
+
+const getRangePickerValue = (timeRange: string): [Dayjs, Dayjs] | null => {
+  if (timeRange === NO_TIME_RANGE) {
+    return null;
+  }
+  const [startDate, endDate, ...rest] = timeRange.split(TIME_RANGE_SEPARATOR);
+  if (!startDate || !endDate || rest.length) {
+    return null;
+  }
+  const start = parseDateTime(startDate);
+  const end = parseDateTime(endDate);
+  return start.isValid() && end.isValid() ? [start, end] : null;
+};
+
+const buildTimeRange = (range: [Dayjs, Dayjs]) =>
+  range
+    .map(dateTime => dateTime.format(DAYJS_FORMAT))
+    .join(TIME_RANGE_SEPARATOR);
 
 const ContentStyleWrapper = styled.div`
   ${({ theme }) => css`
@@ -154,10 +182,10 @@ export default function DateFilterLabel(props: DateFilterControlProps) {
   const [actualTimeRange, setActualTimeRange] = useState<string>(value);
 
   const [show, setShow] = useState<boolean>(false);
-  const guessedFrame = useMemo(() => guessFrame(value), [value]);
-  const [frame, setFrame] = useState<FrameType>(guessedFrame);
   const [lastFetchedTimeRange, setLastFetchedTimeRange] = useState(value);
   const [timeRangeValue, setTimeRangeValue] = useState(value);
+  const [rangePickerValue, setRangePickerValue] =
+    useState<RangePickerValue | null>(getRangePickerValue(value));
   const [validTimeRange, setValidTimeRange] = useState<boolean>(false);
   const [evalResponse, setEvalResponse] = useState<string>(value);
   const [tooltipTitle, setTooltipTitle] = useState<ReactNode | null>(value);
@@ -177,39 +205,16 @@ export default function DateFilterLabel(props: DateFilterControlProps) {
         setValidTimeRange(false);
         setTooltipTitle(value || null);
       } else {
-        /*
-          HRT == human readable text
-          ADR == actual datetime range
-          +--------------+------+----------+--------+----------+-----------+
-          |              | Last | Previous | Custom | Advanced | No Filter |
-          +--------------+------+----------+--------+----------+-----------+
-          | control pill | HRT  | HRT      | ADR    | ADR      |   HRT     |
-          +--------------+------+----------+--------+----------+-----------+
-          | tooltip      | ADR  | ADR      | HRT    | HRT      |   ADR     |
-          +--------------+------+----------+--------+----------+-----------+
-        */
-        if (
-          guessedFrame === 'Common' ||
-          guessedFrame === 'Calendar' ||
-          guessedFrame === 'Current' ||
-          guessedFrame === 'No filter'
-        ) {
-          setActualTimeRange(value);
-          setTooltipTitle(
-            getTooltipTitle(labelIsTruncated, value, actualRange),
-          );
-        } else {
-          setActualTimeRange(actualRange || '');
-          setTooltipTitle(
-            getTooltipTitle(labelIsTruncated, actualRange, value),
-          );
-        }
+        setActualTimeRange(actualRange || value);
+        setTooltipTitle(
+          getTooltipTitle(labelIsTruncated, actualRange || value, value),
+        );
         setValidTimeRange(true);
       }
       setLastFetchedTimeRange(value);
       setEvalResponse(actualRange || value);
     });
-  }, [guessedFrame, labelIsTruncated, labelRef, value]);
+  }, [labelIsTruncated, labelRef, value]);
 
   useDebouncedEffect(
     () => {
@@ -244,14 +249,14 @@ export default function DateFilterLabel(props: DateFilterControlProps) {
 
   function onOpen() {
     setTimeRangeValue(value);
-    setFrame(guessedFrame);
+    setRangePickerValue(getRangePickerValue(value));
     setShow(true);
     onOpenPopover();
   }
 
   function onHide() {
     setTimeRangeValue(value);
-    setFrame(guessedFrame);
+    setRangePickerValue(getRangePickerValue(value));
     setShow(false);
     onClosePopover();
   }
@@ -264,46 +269,42 @@ export default function DateFilterLabel(props: DateFilterControlProps) {
     }
   };
 
-  function onChangeFrame(value: FrameType) {
-    if (value === NO_TIME_RANGE) {
+  const onRangePickerChange: RangePickerProps['onCalendarChange'] = dates => {
+    setRangePickerValue(dates);
+    if (dates?.[0] && dates?.[1]) {
+      setTimeRangeValue(buildTimeRange([dates[0], dates[1]]));
+    } else if (!dates?.[0] && !dates?.[1]) {
       setTimeRangeValue(NO_TIME_RANGE);
+      setEvalResponse(NO_TIME_RANGE);
+      setValidTimeRange(true);
+    } else {
+      setValidTimeRange(false);
     }
-    setFrame(value);
-  }
+  };
 
   const overlayContent = (
     <ContentStyleWrapper>
-      <div className="control-label">{t('Range type')}</div>
-      <StyledRangeType
-        ariaLabel={t('Range type')}
-        options={FRAME_OPTIONS}
-        value={frame}
-        onChange={onChangeFrame}
+      <div className="control-label">{t('Time range')}</div>
+      <RangePicker
+        disabledDate={disabledDate}
+        disabledTime={disabledRangeTime}
+        showTime={{
+          hideDisabledOptions: true,
+          defaultOpenValue: [
+            extendedDayjs('00:00:00', 'HH:mm:ss'),
+            extendedDayjs('23:59:59', 'HH:mm:ss'),
+          ],
+        }}
+        format={TIME_RANGE_DISPLAY_FORMAT}
+        placeholder={[t('Start date'), t('End date')]}
+        value={rangePickerValue}
+        onCalendarChange={onRangePickerChange}
+        getPopupContainer={(triggerNode: HTMLElement) =>
+          isOverflowingFilterBar
+            ? (triggerNode.parentNode as HTMLElement)
+            : document.body
+        }
       />
-      {frame !== 'No filter' && <Divider />}
-      {frame === 'Common' && (
-        <CommonFrame value={timeRangeValue} onChange={setTimeRangeValue} />
-      )}
-      {frame === 'Calendar' && (
-        <CalendarFrame value={timeRangeValue} onChange={setTimeRangeValue} />
-      )}
-      {frame === 'Current' && (
-        <CurrentCalendarFrame
-          value={timeRangeValue}
-          onChange={setTimeRangeValue}
-        />
-      )}
-      {frame === 'Advanced' && (
-        <AdvancedFrame value={timeRangeValue} onChange={setTimeRangeValue} />
-      )}
-      {frame === 'Custom' && (
-        <CustomFrame
-          value={timeRangeValue}
-          onChange={setTimeRangeValue}
-          isOverflowingFilterBar={isOverflowingFilterBar}
-        />
-      )}
-      {frame === 'No filter' && <div data-test={DateFilterTestKey.NoFilter} />}
       <Divider />
       <div>
         <div className="section-title">{t('Actual time range')}</div>

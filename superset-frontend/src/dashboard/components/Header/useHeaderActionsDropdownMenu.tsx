@@ -37,6 +37,7 @@ import { getUrlParam } from 'src/utils/urlUtils';
 import { MenuKeys, RootState } from 'src/dashboard/types';
 import { HeaderDropdownProps } from 'src/dashboard/components/Header/types';
 import { usePermissions } from 'src/hooks/usePermissions';
+import { isRefreshEnabled } from 'src/dashboard/components/RefreshFrequency/RefreshFrequencySelect';
 
 export const useHeaderActionsMenu = ({
   customCss,
@@ -217,7 +218,7 @@ export const useHeaderActionsMenu = ({
       menuItems.push({
         key: MenuKeys.AutorefreshModal,
         label:
-          refreshFrequency > 0
+          isRefreshEnabled(refreshFrequency)
             ? t('Update auto-refresh')
             : t('Set auto-refresh'),
         disabled: isLoading,

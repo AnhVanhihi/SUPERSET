@@ -48,6 +48,7 @@ export type DateFormatter =
 export enum MetricsLayoutEnum {
   ROWS = 'ROWS',
   COLUMNS = 'COLUMNS',
+  CUSTOM = 'CUSTOM',
 }
 
 interface PivotTableCustomizeProps {

@@ -17,6 +17,7 @@
  * under the License.
  */
 import { useState, useEffect } from 'react';
+import { useSelector } from 'react-redux';
 import { styled, css, useTheme } from '@apache-superset/core/theme';
 import { t } from '@apache-superset/core/translation';
 import { ensureStaticPrefix } from 'src/utils/assetUrl';
@@ -29,15 +30,18 @@ import { NavLink, useLocation } from 'react-router-dom';
 import { Icons } from '@superset-ui/core/components/Icons';
 import { Typography } from '@superset-ui/core/components/Typography';
 import { useUiConfig } from 'src/components/UiConfigContext';
+import { findPermission } from 'src/utils/findPermission';
 import { URL_PARAMS } from 'src/constants';
 import {
   MenuObjectChildProps,
   MenuObjectProps,
   MenuData,
+  UserWithPermissionsAndRoles,
 } from 'src/types/bootstrapTypes';
 import { datasetsLabel } from 'src/features/semanticLayers/label';
 import RightMenu from './RightMenu';
 import { NAVBAR_MENU_POPUP_OFFSET } from './commonMenuData';
+// import { useDashboardsMenu } from './useDashboardsMenu';
 
 interface MenuProps {
   data: MenuData;
@@ -188,6 +192,17 @@ const StyledImage = styled(Image)`
 
 const { useBreakpoint } = Grid;
 
+const DEFAULT_TAB_SELECTION: string[] = [];
+const MenuPath = {
+  Explore: '/explore',
+  Dashboard: '/dashboard',
+  Chart: '/chart',
+  Datasets: '/tablemodelview',
+  FactoryStatus: '/factory-status',
+  SqlLab: '/sqllab',
+  SavedQueries: '/savedqueryview',
+} as const;
+
 export function Menu({
   data: {
     menu,
@@ -202,35 +217,30 @@ export function Menu({
   const uiConfig = useUiConfig();
   const theme = useTheme();
 
-  enum Paths {
-    Explore = '/explore',
-    Dashboard = '/dashboard',
-    Chart = '/chart',
-    Datasets = '/tablemodelview',
-    SqlLab = '/sqllab',
-    SavedQueries = '/savedqueryview',
-  }
-
-  const defaultTabSelection: string[] = [];
-  const [activeTabs, setActiveTabs] = useState(defaultTabSelection);
+  const [activeTabs, setActiveTabs] = useState(DEFAULT_TAB_SELECTION);
   const location = useLocation();
+  // const userDashboards = useDashboardsMenu();
   useEffect(() => {
     const path = location.pathname;
     switch (true) {
-      case path.startsWith(Paths.Dashboard):
+      case path.startsWith(MenuPath.Dashboard):
         setActiveTabs(['Dashboards']);
         break;
-      case path.startsWith(Paths.Chart) || path.startsWith(Paths.Explore):
+      case path.startsWith(MenuPath.Chart) || path.startsWith(MenuPath.Explore):
         setActiveTabs(['Charts']);
         break;
-      case path.startsWith(Paths.Datasets):
+      case path.startsWith(MenuPath.Datasets):
         setActiveTabs([datasetsLabel()]);
         break;
-      case path.startsWith(Paths.SqlLab) || path.startsWith(Paths.SavedQueries):
+      case path.startsWith(MenuPath.FactoryStatus):
+        setActiveTabs(['Facility Status']);
+        break;
+      case path.startsWith(MenuPath.SqlLab) ||
+        path.startsWith(MenuPath.SavedQueries):
         setActiveTabs(['SQL']);
         break;
       default:
-        setActiveTabs(defaultTabSelection);
+        setActiveTabs(DEFAULT_TAB_SELECTION);
     }
   }, [location.pathname]);
 
@@ -314,6 +324,7 @@ export function Menu({
             preview={false}
             src={ensureStaticPrefix(brand.icon)}
             alt={brand.alt}
+            height={40}
           />
         </GenericLink>
       );
@@ -328,6 +339,7 @@ export function Menu({
             preview={false}
             src={ensureStaticPrefix(brand.icon)}
             alt={brand.alt}
+            height={40}
           />
         </Typography.Link>
       );
@@ -363,24 +375,38 @@ export function Menu({
             className="main-nav"
             selectedKeys={activeTabs}
             disabledOverflow
-            items={menu.map(item => {
+            items={menu.reduce<MenuItem[]>((acc, item) => {
               const props = {
                 ...item,
                 isFrontendRoute: isFrontendRoute(item.url),
                 childs: item.childs?.map(c => {
-                  if (typeof c === 'string') {
-                    return c;
-                  }
-
-                  return {
-                    ...c,
-                    isFrontendRoute: isFrontendRoute(c.url),
-                  };
+                  if (typeof c === 'string') return c;
+                  return { ...c, isFrontendRoute: isFrontendRoute(c.url) };
                 }),
               };
+              acc.push(buildMenuItem(props));
 
-              return buildMenuItem(props);
-            })}
+              // if (item.name === 'Dashboards' && userDashboards.length > 0) {
+              //   acc.push({
+              //     key: 'my-dashboards',
+              //     label: t('My Dashboards'),
+              //     ...(screens.md && {
+              //       icon: <Icons.DownOutlined iconSize="xs" />,
+              //       popupOffset: NAVBAR_MENU_POPUP_OFFSET,
+              //     }),
+              //     children: userDashboards.map(d => ({
+              //       key: `dashboard-${d.id}`,
+              //       label: (
+              //         <Typography.Link href={d.url}>
+              //           {d.title}
+              //         </Typography.Link>
+              //       ),
+              //     })),
+              //   });
+              // }
+
+              return acc;
+            }, [])}
           />
         </StyledCol>
         <Col md={8} xs={24}>
@@ -399,6 +425,16 @@ export function Menu({
 
 // transform the menu data to reorganize components
 export default function MenuWrapper({ data, ...rest }: MenuProps) {
+  const user = useSelector<any, UserWithPermissionsAndRoles>(
+    state => state.user,
+  );
+  const roles = user?.roles;
+  const canAccessFactoryStatus = findPermission(
+    'menu_access',
+    'Factory Status',
+    roles,
+  );
+
   const newMenuData = {
     ...data,
   };
@@ -414,13 +450,35 @@ export default function MenuWrapper({ data, ...rest }: MenuProps) {
   const labelOverrides: Record<string, () => string> = {
     Datasets: datasetsLabel,
   };
+  const factoryStatusMenuItem: MenuObjectProps = {
+    name: 'Facility Status',
+    label: t('Facility Status'),
+    url: '/factory-status/',
+  };
+  const isFactoryStatusMenuItem = (item: MenuObjectProps) =>
+    item.name === factoryStatusMenuItem.name ||
+    item.label === factoryStatusMenuItem.label ||
+    item.url === factoryStatusMenuItem.url;
 
   // Cycle through menu.menu to build out cleanedMenu and settings
   const cleanedMenu: MenuObjectProps[] = [];
   const settings: MenuObjectProps[] = [];
+  let factoryStatusInserted = false;
   newMenuData.menu.forEach((item: any) => {
     if (!item) {
       return;
+    }
+    if (isFactoryStatusMenuItem(item)) {
+      return;
+    }
+
+    if (
+      item.name === 'Dashboards' &&
+      !factoryStatusInserted &&
+      canAccessFactoryStatus
+    ) {
+      cleanedMenu.push(factoryStatusMenuItem);
+      factoryStatusInserted = true;
     }
 
     const children: (MenuObjectProps | string)[] = [];
@@ -451,6 +509,9 @@ export default function MenuWrapper({ data, ...rest }: MenuProps) {
       settings.push(newItem);
     }
   });
+  if (!factoryStatusInserted && canAccessFactoryStatus) {
+    cleanedMenu.unshift(factoryStatusMenuItem);
+  }
 
   newMenuData.menu = cleanedMenu;
   newMenuData.settings = settings;

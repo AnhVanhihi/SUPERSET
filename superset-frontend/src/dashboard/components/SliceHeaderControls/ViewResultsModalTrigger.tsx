@@ -63,19 +63,15 @@ export const ViewResultsModalTrigger = ({
       destroyOnHidden
       modalFooter={
         <>
-          <Button
-            buttonStyle="secondary"
-            buttonSize="small"
-            onClick={exploreChart}
-            disabled={!canExplore}
-            tooltip={
-              !canExplore
-                ? t('You do not have sufficient permissions to edit the chart')
-                : undefined
-            }
-          >
-            {t('Edit chart')}
-          </Button>
+          {canExplore && (
+            <Button
+              buttonStyle="secondary"
+              buttonSize="small"
+              onClick={exploreChart}
+            >
+              {t('Edit chart')}
+            </Button>
+          )}
           <Button
             buttonStyle="primary"
             buttonSize="small"

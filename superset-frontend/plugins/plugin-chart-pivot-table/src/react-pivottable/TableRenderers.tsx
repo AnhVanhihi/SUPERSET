@@ -76,6 +76,8 @@ interface TableOptions {
   cellBackgroundColor?: string;
   cellTextColor?: string;
   activeHeaderBackgroundColor?: string;
+  hideColAttrNames?: boolean;
+  hiddenRowAttrs?: string[];
 }
 
 interface SubtotalDisplay {
@@ -890,15 +892,42 @@ export function TableRenderer(props: TableRendererProps) {
         return null;
       }
 
+      const hiddenRowAttrs = tableOptions.hiddenRowAttrs || [];
+      const visibleRowAttrCount = settingsRowAttrs.filter(
+        a => !hiddenRowAttrs.includes(a),
+      ).length;
       const spaceCell =
-        attrIdx === 0 && settingsRowAttrs.length !== 0 ? (
+        !tableOptions.hideColAttrNames &&
+        attrIdx === 0 &&
+        visibleRowAttrCount !== 0 ? (
           <th
             key="padding"
-            colSpan={settingsRowAttrs.length}
+            colSpan={visibleRowAttrCount}
             rowSpan={settingsColAttrs.length}
             aria-hidden="true"
           />
         ) : null;
+      const rowAttrHeaderCells: ReactNode[] =
+        tableOptions.hideColAttrNames && attrIdx === 0
+          ? settingsRowAttrs
+              .filter(a => !hiddenRowAttrs.includes(a))
+              .map((r, idx) => (
+                <th
+                  key={`rowAttrHdr-${idx}`}
+                  className="pvtAxisLabel"
+                  rowSpan={settingsColAttrs.length}
+                >
+                  {displayHeaderCell(
+                    false,
+                    null,
+                    null,
+                    r,
+                    namesMapping,
+                    settingsAllowRenderHtml,
+                  )}
+                </th>
+              ))
+          : [];
 
       const needToggle =
         settingsColSubtotalDisplay.enabled === true &&
@@ -913,7 +942,7 @@ export function TableRenderer(props: TableRendererProps) {
         subArrow =
           attrIdx + 1 < maxColVisible! ? arrowExpanded : arrowCollapsed;
       }
-      const attrNameCell = (
+      const attrNameCell = tableOptions.hideColAttrNames ? null : (
         <th key="label" className="pvtAxisLabel">
           {displayHeaderCell(
             needToggle,
@@ -927,7 +956,8 @@ export function TableRenderer(props: TableRendererProps) {
       );
 
       const attrValueCells = [];
-      const rowIncrSpan = settingsRowAttrs.length !== 0 ? 1 : 0;
+      const rowIncrSpan =
+        !tableOptions.hideColAttrNames && settingsRowAttrs.length !== 0 ? 1 : 0;
       // Iterate through columns. Jump over duplicate values.
       let i = 0;
       while (i < settingsVisibleColKeys.length) {
@@ -1087,7 +1117,10 @@ export function TableRenderer(props: TableRendererProps) {
             key="total"
             className="pvtTotalLabel"
             rowSpan={
-              settingsColAttrs.length + Math.min(settingsRowAttrs.length, 1)
+              settingsColAttrs.length +
+              (tableOptions.hideColAttrNames
+                ? 0
+                : Math.min(settingsRowAttrs.length, 1))
             }
             onClick={clickHeaderHandler(
               pivotData,
@@ -1105,7 +1138,7 @@ export function TableRenderer(props: TableRendererProps) {
           </th>
         ) : null;
 
-      const cells = [spaceCell, attrNameCell, ...attrValueCells, totalCell];
+      const cells = [spaceCell, ...rowAttrHeaderCells, attrNameCell, ...attrValueCells, totalCell];
       return <tr key={`colAttr-${attrIdx}`}>{cells}</tr>;
     },
     [
@@ -1141,24 +1174,29 @@ export function TableRenderer(props: TableRendererProps) {
         namesMapping,
         allowRenderHtml: settingsAllowRenderHtml,
       } = settings;
+      const hiddenRowAttrs = tableOptions.hiddenRowAttrs || [];
+      const visibleRowAttrs = settingsRowAttrs.filter(
+        r => !hiddenRowAttrs.includes(r),
+      );
       return (
         <tr key="rowHdr">
-          {settingsRowAttrs.map((r, i) => {
+          {visibleRowAttrs.map((r, filteredIdx) => {
+            const origIdx = settingsRowAttrs.indexOf(r);
             const needLabelToggle =
               settingsRowSubtotalDisplay.enabled === true &&
-              i !== settingsRowAttrs.length - 1;
+              filteredIdx !== visibleRowAttrs.length - 1;
             let arrowClickHandle = null;
             let subArrow = null;
             if (needLabelToggle) {
               arrowClickHandle =
-                i + 1 < maxRowVisible!
-                  ? collapseAttr(true, i, settingsRowKeys)
-                  : expandAttr(true, i, settingsRowKeys);
+                origIdx + 1 < maxRowVisible!
+                  ? collapseAttr(true, origIdx, settingsRowKeys)
+                  : expandAttr(true, origIdx, settingsRowKeys);
               subArrow =
-                i + 1 < maxRowVisible! ? arrowExpanded : arrowCollapsed;
+                origIdx + 1 < maxRowVisible! ? arrowExpanded : arrowCollapsed;
             }
             return (
-              <th className="pvtAxisLabel" key={`rowAttr-${i}`}>
+              <th className="pvtAxisLabel" key={`rowAttr-${origIdx}`}>
                 {displayHeaderCell(
                   needLabelToggle,
                   subArrow,
@@ -1170,25 +1208,27 @@ export function TableRenderer(props: TableRendererProps) {
               </th>
             );
           })}
-          <th
-            className="pvtTotalLabel"
-            key="padding"
-            onClick={clickHeaderHandler(
-              pivotData,
-              [],
-              rows,
-              0,
-              tableOptions.clickRowHeaderCallback,
-              false,
-              true,
-            )}
-          >
-            {settingsColAttrs.length === 0
-              ? t('Total (%(aggregatorName)s)', {
-                  aggregatorName: t(aggregatorName),
-                })
-              : null}
-          </th>
+          {!tableOptions.hideColAttrNames && (
+            <th
+              className="pvtTotalLabel"
+              key="padding"
+              onClick={clickHeaderHandler(
+                pivotData,
+                [],
+                rows,
+                0,
+                tableOptions.clickRowHeaderCallback,
+                false,
+                true,
+              )}
+            >
+              {settingsColAttrs.length === 0
+                ? t('Total (%(aggregatorName)s)', {
+                    aggregatorName: t(aggregatorName),
+                  })
+                : null}
+            </th>
+          )}
         </tr>
       );
     },
@@ -1234,8 +1274,21 @@ export function TableRenderer(props: TableRendererProps) {
       } = tableOptions;
       const flatRowKey = flatKey(rowKey);
 
-      const colIncrSpan = settingsColAttrs.length !== 0 ? 1 : 0;
+      const hiddenRowAttrs = tableOptions.hiddenRowAttrs || [];
+      const colIncrSpan = tableOptions.hideColAttrNames
+        ? 0
+        : settingsColAttrs.length !== 0
+          ? 1
+          : 0;
+      const lastVisibleAttrIdx = settingsRowAttrs.reduce(
+        (last, attr, idx) => (!hiddenRowAttrs.includes(attr) ? idx : last),
+        -1,
+      );
+      const visibleRowAttrCount = settingsRowAttrs.filter(
+        a => !hiddenRowAttrs.includes(a),
+      ).length;
       const attrValueCells = rowKey.map((r: string, i: number) => {
+        if (hiddenRowAttrs.includes(settingsRowAttrs[i])) return null;
         let handleContextMenu: ((e: MouseEvent) => void) | undefined;
         let valueCellClassName = 'pvtRowLabel';
         if (!omittedHighlightHeaderGroups.includes(settingsRowAttrs[i])) {
@@ -1258,7 +1311,7 @@ export function TableRenderer(props: TableRendererProps) {
         if (rowSpan > 0) {
           const flatRowKeySlice = flatKey(rowKey.slice(0, i + 1));
           const colSpan =
-            1 + (i === settingsRowAttrs.length - 1 ? colIncrSpan : 0);
+            1 + (i === lastVisibleAttrIdx ? colIncrSpan : 0);
           const needRowToggle =
             settingsRowSubtotalDisplay.enabled === true &&
             i !== settingsRowAttrs.length - 1;
@@ -1317,12 +1370,17 @@ export function TableRenderer(props: TableRendererProps) {
         return null;
       });
 
+      const visibleInRowKey = rowKey.filter(
+        (_, idx) => !hiddenRowAttrs.includes(settingsRowAttrs[idx]),
+      ).length;
+      const paddingColSpan =
+        visibleRowAttrCount + colIncrSpan - visibleInRowKey;
       const attrValuePaddingCell =
-        rowKey.length < settingsRowAttrs.length ? (
+        rowKey.length < settingsRowAttrs.length && paddingColSpan > 0 ? (
           <th
             className="pvtRowLabel pvtSubtotalLabel"
             key="rowKeyBuffer"
-            colSpan={settingsRowAttrs.length - rowKey.length + colIncrSpan}
+            colSpan={paddingColSpan}
             rowSpan={1}
             onClick={clickHeaderHandler(
               pivotData,
@@ -1431,13 +1489,18 @@ export function TableRenderer(props: TableRendererProps) {
         return null;
       }
 
+      const hiddenRowAttrsForTotal = tableOptions.hiddenRowAttrs || [];
+      const visibleRowAttrCountForTotal = settingsRowAttrs.filter(
+        a => !hiddenRowAttrsForTotal.includes(a),
+      ).length;
+      const totalColIncrSpan = tableOptions.hideColAttrNames
+        ? 0
+        : Math.min(settingsColAttrs.length, 1);
       const totalLabelCell = (
         <th
           key="label"
           className="pvtTotalLabel pvtRowTotalLabel"
-          colSpan={
-            settingsRowAttrs.length + Math.min(settingsColAttrs.length, 1)
-          }
+          colSpan={visibleRowAttrCountForTotal + totalColIncrSpan}
           onClick={clickHeaderHandler(
             pivotData,
             [],
@@ -1515,7 +1578,9 @@ export function TableRenderer(props: TableRendererProps) {
           {colAttrs.map((c: string, j: number) =>
             renderColHeaderRow(c, j, pivotSettings),
           )}
-          {rowAttrs.length !== 0 && renderRowHeaderRow(pivotSettings)}
+          {rowAttrs.length !== 0 &&
+            !tableOptions.hideColAttrNames &&
+            renderRowHeaderRow(pivotSettings)}
         </thead>
         <tbody>
           {visibleRowKeys.map((r: string[], i: number) =>

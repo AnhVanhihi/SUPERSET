@@ -24,6 +24,7 @@ import {
   useEffect,
   useRef,
   useState,
+  MouseEvent,
 } from 'react';
 import { t } from '@apache-superset/core/translation';
 import { getExtensionsRegistry, QueryData, VizType } from '@superset-ui/core';
@@ -46,6 +47,12 @@ import { getSliceHeaderTooltip } from 'src/dashboard/util/getSliceHeaderTooltip'
 import { DashboardPageIdContext } from 'src/dashboard/containers/DashboardPage';
 import RowCountLabel from 'src/components/RowCountLabel';
 import { Link } from 'react-router-dom';
+import { findPermission } from 'src/utils/findPermission';
+import {
+  isUserWithPermissionsAndRoles,
+  UserWithPermissionsAndRoles,
+} from 'src/types/bootstrapTypes';
+import { isUserAdmin } from 'src/dashboard/util/permissionUtils';
 
 const extensionsRegistry = getExtensionsRegistry();
 
@@ -193,6 +200,9 @@ const SliceHeader = forwardRef<HTMLDivElement, SliceHeaderProps>(
     const isCrossFiltersEnabled = useSelector<RootState, boolean>(
       ({ dashboardInfo }) => dashboardInfo.crossFiltersEnabled,
     );
+    const user = useSelector<RootState, UserWithPermissionsAndRoles | {}>(
+      state => state.user,
+    );
 
     const firstQueryResponse = useSelector<RootState, QueryData | undefined>(
       state => state.charts[slice.slice_id].queriesResponse?.[0],
@@ -223,12 +233,24 @@ const SliceHeader = forwardRef<HTMLDivElement, SliceHeaderProps>(
           );
 
     const canExplore = !editMode && supersetCanExplore;
+    const ownerIds = (slice.owners ?? []).map(owner =>
+      typeof owner === 'number' ? owner : owner.id,
+    );
+    const isChartOwner =
+      isUserWithPermissionsAndRoles(user) &&
+      user.userId !== undefined &&
+      ownerIds.includes(user.userId);
+    const canWriteChart =
+      isUserWithPermissionsAndRoles(user) &&
+      findPermission('can_write', 'Chart', user.roles);
+    const canOpenExplore =
+      canExplore && (isUserAdmin(user) || isChartOwner || canWriteChart);
     const showRowLimitWarning =
       shouldShowRowLimitWarning && sqlRowCount >= rowLimit && rowLimit > 0;
 
     useEffect(() => {
       const headerElement = headerRef.current;
-      if (canExplore) {
+      if (canOpenExplore) {
         setHeaderTooltip(getSliceHeaderTooltip(sliceName));
       } else if (
         headerElement &&
@@ -239,9 +261,19 @@ const SliceHeader = forwardRef<HTMLDivElement, SliceHeaderProps>(
       } else {
         setHeaderTooltip(null);
       }
-    }, [sliceName, width, height, canExplore]);
+    }, [sliceName, width, height, canOpenExplore]);
 
     const exploreUrl = `/explore/?dashboard_page_id=${dashboardPageId}&slice_id=${slice.slice_id}`;
+
+    const showBlockedExploreToast = () => {
+      addDangerToast(t('You do not have permission to access this chart.'));
+    };
+
+    const handleBlockedExploreClick = (event: MouseEvent<HTMLSpanElement>) => {
+      event.preventDefault();
+      event.stopPropagation();
+      showBlockedExploreToast();
+    };
 
     const renderExploreLink = (title: string) => (
       <Link
@@ -257,6 +289,28 @@ const SliceHeader = forwardRef<HTMLDivElement, SliceHeaderProps>(
       >
         {title}
       </Link>
+    );
+
+    const renderBlockedExploreLink = (title: string) => (
+      <span
+        role="button"
+        tabIndex={0}
+        onClick={handleBlockedExploreClick}
+        onKeyDown={event => {
+          if (event.key === 'Enter' || event.key === ' ') {
+            event.preventDefault();
+            event.stopPropagation();
+            showBlockedExploreToast();
+          }
+        }}
+        css={(theme: SupersetTheme) => css`
+          color: ${theme.colorText};
+          cursor: not-allowed;
+          display: inline-block;
+        `}
+      >
+        {title}
+      </span>
     );
 
     return (
@@ -276,7 +330,11 @@ const SliceHeader = forwardRef<HTMLDivElement, SliceHeaderProps>(
                 onSaveTitle={updateSliceName}
                 showTooltip={false}
                 renderLink={
-                  canExplore && exploreUrl ? renderExploreLink : undefined
+                  !editMode && canExplore
+                    ? canOpenExplore
+                      ? renderExploreLink
+                      : renderBlockedExploreLink
+                    : undefined
                 }
               />
             </div>
@@ -365,7 +423,7 @@ const SliceHeader = forwardRef<HTMLDivElement, SliceHeaderProps>(
                   exportFullCSV={exportFullCSV}
                   exportXLSX={exportXLSX}
                   exportFullXLSX={exportFullXLSX}
-                  supersetCanExplore={supersetCanExplore}
+                  supersetCanExplore={canOpenExplore}
                   supersetCanShare={supersetCanShare}
                   supersetCanCSV={supersetCanCSV}
                   componentId={componentId}

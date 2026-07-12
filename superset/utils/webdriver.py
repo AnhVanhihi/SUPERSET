@@ -83,35 +83,50 @@ def check_playwright_availability() -> bool:
     Lightweight check for Playwright availability.
 
     First checks if browser binary exists, falls back to launch test if needed.
+    Checks both Chromium and Firefox since a deployment may only install one
+    of them (see the INCLUDE_CHROMIUM / INCLUDE_FIREFOX build args).
     """
     if sync_playwright is None:
         return False
 
     try:
         with sync_playwright() as p:
-            # First try lightweight check - just verify executable exists
-            try:
-                executable_path = p.chromium.executable_path
-                if executable_path:
-                    return True
-            except Exception:
-                # Fall back to full launch test if executable_path fails
-                logger.debug(
-                    "Executable path check failed, falling back to launch test"
-                )
+            for browser_type in (p.chromium, p.firefox):
+                # First try lightweight check - just verify executable exists
+                try:
+                    executable_path = browser_type.executable_path
+                    if executable_path:
+                        return True
+                except Exception:
+                    # Fall back to full launch test if executable_path fails
+                    logger.debug(
+                        "Executable path check failed for %s, falling back to "
+                        "launch test",
+                        browser_type.name,
+                    )
 
-            # Fallback: actually launch browser to ensure it works
-            browser = p.chromium.launch(headless=True)
-            browser.close()
-            return True
+                # Fallback: actually launch browser to ensure it works
+                try:
+                    browser = browser_type.launch(headless=True)
+                    browser.close()
+                    return True
+                except Exception:
+                    continue
     except Exception as e:
         logger.warning(
             "Playwright module is installed but browser launch failed. "
-            "Run 'playwright install chromium' to install browser binaries. "
-            "Error: %s",
+            "Run 'playwright install chromium' (or 'firefox') to install "
+            "browser binaries. Error: %s",
             str(e),
         )
         return False
+
+    logger.warning(
+        "Playwright module is installed but no browser binaries (chromium or "
+        "firefox) were found. %s",
+        PLAYWRIGHT_INSTALL_MESSAGE,
+    )
+    return False
 
 
 PLAYWRIGHT_AVAILABLE = check_playwright_availability()
@@ -236,8 +251,14 @@ class WebDriverPlaywright(WebDriverProxy):
             return None
 
         with sync_playwright() as playwright:
-            browser_args = app.config["WEBDRIVER_OPTION_ARGS"]
-            browser = playwright.chromium.launch(args=browser_args)
+            if self._driver_type == "firefox":
+                # WEBDRIVER_OPTION_ARGS (e.g. "--headless") is a Chromium-style
+                # flag; Firefox uses a different CLI syntax and doesn't need it
+                # since Playwright already launches headless by default.
+                browser = playwright.firefox.launch()
+            else:
+                browser_args = app.config["WEBDRIVER_OPTION_ARGS"]
+                browser = playwright.chromium.launch(args=browser_args)
             pixel_density = app.config["WEBDRIVER_WINDOW"].get("pixel_density", 1)
             viewport_height = self._window[1]
             viewport_width = self._window[0]
@@ -270,38 +291,60 @@ class WebDriverPlaywright(WebDriverProxy):
             selenium_headstart = app.config["SCREENSHOT_SELENIUM_HEADSTART"]
             logger.debug("Sleeping for %i seconds", selenium_headstart)
             page.wait_for_timeout(selenium_headstart * 1000)
-            element: Locator
-            try:
-                try:
-                    # page didn't load
-                    logger.debug(
-                        "Wait for the presence of %s at url: %s", element_name, url
-                    )
-                    element = page.locator(f".{element_name}")
-                    element.wait_for()
-                except PlaywrightTimeout:
-                    logger.exception("Timed out requesting url %s", url)
-                    raise
+            element: Locator = page.locator(f".{element_name}")
 
-                try:
-                    # chart containers didn't render
-                    logger.debug("Wait for chart containers to draw at url: %s", url)
-                    slice_container_locator = page.locator(".chart-container")
-                    for slice_container_elem in slice_container_locator.all():
-                        slice_container_elem.wait_for()
-                except PlaywrightTimeout:
-                    logger.exception(
-                        "Timed out waiting for chart containers to draw at url %s",
-                        url,
-                    )
-                    raise
-                selenium_animation_wait = app.config[
-                    "SCREENSHOT_SELENIUM_ANIMATION_WAIT"
-                ]
+            # Each wait below is capped (never blocks forever) but exits as
+            # soon as its condition is met — fast path for normal charts —
+            # and NEVER raises on timeout, so a chart stuck loading forever
+            # (slow query, broken async query, etc.) no longer aborts the
+            # whole screenshot; we just capture whatever is on screen once
+            # the cap is hit instead of erroring the task out.
+            try:
                 logger.debug(
-                    "Wait %i seconds for chart animation", selenium_animation_wait
+                    "Wait for the presence of %s at url: %s", element_name, url
                 )
-                page.wait_for_timeout(selenium_animation_wait * 1000)
+                element.wait_for()
+            except PlaywrightTimeout:
+                logger.warning(
+                    "Timed out waiting for %s at url %s — capturing anyway",
+                    element_name,
+                    url,
+                )
+
+            try:
+                logger.debug("Wait for chart containers to draw at url: %s", url)
+                for slice_container_elem in page.locator(".chart-container").all():
+                    slice_container_elem.wait_for()
+            except PlaywrightTimeout:
+                logger.warning(
+                    "Timed out waiting for chart containers to draw at url %s "
+                    "— capturing anyway",
+                    url,
+                )
+
+            try:
+                logger.debug(
+                    "Wait for loading element of charts to be gone at url: %s", url
+                )
+                page.wait_for_function(
+                    "() => document.querySelectorAll('.loading').length === 0",
+                    timeout=self._screenshot_load_wait * 1000,
+                )
+            except PlaywrightTimeout:
+                logger.warning(
+                    "Timed out waiting for charts to load at url %s "
+                    "(SCREENSHOT_LOAD_WAIT=%ss) — capturing anyway",
+                    url,
+                    self._screenshot_load_wait,
+                )
+
+            selenium_animation_wait = app.config["SCREENSHOT_SELENIUM_ANIMATION_WAIT"]
+            logger.debug(
+                "Wait %i seconds for chart animation", selenium_animation_wait
+            )
+            page.wait_for_timeout(selenium_animation_wait * 1000)
+
+            try:
                 logger.debug(
                     "Taking a PNG screenshot of url %s as user %s",
                     url,
@@ -370,50 +413,10 @@ class WebDriverPlaywright(WebDriverProxy):
                                 page, element, element_name
                             )
                     else:
-                        # Standard screenshot captures the full element including
-                        # below-the-fold content, so wait for all spinners globally.
-                        try:
-                            logger.debug(
-                                "Wait for loading element of charts to be gone"
-                                " at url: %s",
-                                url,
-                            )
-                            page.wait_for_function(
-                                "() => document.querySelectorAll("
-                                "'.loading').length === 0",
-                                timeout=self._screenshot_load_wait * 1000,
-                            )
-                        except PlaywrightTimeout:
-                            logger.warning(
-                                "Timed out waiting for charts to load at url %s "
-                                "(SCREENSHOT_LOAD_WAIT=%ss)",
-                                url,
-                                self._screenshot_load_wait,
-                            )
-                            raise
                         img = WebDriverPlaywright._get_screenshot(
                             page, element, element_name
                         )
                 else:
-                    # Standard screenshot captures the full element including
-                    # below-the-fold content, so wait for all spinners globally.
-                    try:
-                        logger.debug(
-                            "Wait for loading element of charts to be gone at url: %s",
-                            url,
-                        )
-                        page.wait_for_function(
-                            "() => document.querySelectorAll('.loading').length === 0",
-                            timeout=self._screenshot_load_wait * 1000,
-                        )
-                    except PlaywrightTimeout:
-                        logger.warning(
-                            "Timed out waiting for charts to load at url %s "
-                            "(SCREENSHOT_LOAD_WAIT=%ss)",
-                            url,
-                            self._screenshot_load_wait,
-                        )
-                        raise
                     img = WebDriverPlaywright._get_screenshot(
                         page, element, element_name
                     )

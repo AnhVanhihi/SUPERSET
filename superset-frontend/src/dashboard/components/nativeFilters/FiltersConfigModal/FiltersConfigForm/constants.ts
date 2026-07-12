@@ -35,6 +35,7 @@ export const FILTER_SUPPORTED_TYPES = {
     GenericDataType.Temporal,
   ],
   filter_range: [GenericDataType.Numeric],
+  filter_month_range: [GenericDataType.Temporal],
 };
 
 export const CHART_CUSTOMIZATION_SUPPORTED_TYPES = {

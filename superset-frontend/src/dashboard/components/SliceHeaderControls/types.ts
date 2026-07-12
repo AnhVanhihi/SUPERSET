@@ -26,6 +26,7 @@ export interface SliceHeaderControlsProps {
     slice_id: number;
     slice_description: string;
     datasource: string;
+    owners?: Array<number | { id: number }>;
   };
 
   componentId: string;

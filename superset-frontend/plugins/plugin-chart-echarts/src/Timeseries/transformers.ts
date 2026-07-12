@@ -211,6 +211,9 @@ export function transformSeries(
     stackIdSuffix?: string;
     yAxisIndex?: number;
     showValue?: boolean;
+    labelRotation?: number;
+    labelPosition?: string;
+    labelMargin?: number;
     onlyTotal?: boolean;
     legendState?: LegendState;
     formatter?: ValueFormatter;
@@ -245,6 +248,9 @@ export function transformSeries(
     stackIdSuffix,
     yAxisIndex = 0,
     showValue,
+    labelRotation,
+    labelPosition,
+    labelMargin,
     onlyTotal,
     formatter,
     legendState,
@@ -416,7 +422,10 @@ export function transformSeries(
     symbolSize: markerSize,
     label: {
       show: !!showValue,
-      position: isHorizontal ? 'right' : 'top',
+      position:
+        (labelPosition as any) || (isHorizontal ? 'right' : 'top'),
+      distance: labelMargin ?? (isHorizontal ? 5 : 10),
+      rotate: labelRotation || undefined,
       color: theme?.colorText,
       textBorderWidth: 0,
       formatter: (params: any) => {

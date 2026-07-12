@@ -113,6 +113,7 @@ const config: ControlPanelConfig = {
               options: [
                 [MetricsLayoutEnum.COLUMNS, t('Columns')],
                 [MetricsLayoutEnum.ROWS, t('Rows')],
+                [MetricsLayoutEnum.CUSTOM, t('Custom')],
               ],
               description: t(
                 'Use metrics as a top level group for columns or for rows',

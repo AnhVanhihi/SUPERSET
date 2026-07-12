@@ -100,6 +100,45 @@ export function getInitialDataMask(
   } as DataMask | DataMaskWithId;
 }
 
+function getPrevToCurrentMonthTimeRange(): string {
+  const now = new Date();
+  const prevMonth = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+  const prevYear = String(prevMonth.getFullYear());
+  const prevMon = String(prevMonth.getMonth() + 1).padStart(2, '0');
+  const curYear = String(now.getFullYear());
+  const curMon = String(now.getMonth() + 1).padStart(2, '0');
+  const lastDayOfCur = String(
+    new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate(),
+  ).padStart(2, '0');
+  return `${prevYear}-${prevMon}-01 : ${curYear}-${curMon}-${lastDayOfCur}`;
+}
+
+function formatDateOnly(d: Date): string {
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+
+function getCurrentDayTimeRange(): string {
+  const dateStr = formatDateOnly(new Date());
+  return `${dateStr}T00:00:00 : ${dateStr}T23:59:59`;
+}
+
+function getCurrentWeekTimeRange(): string {
+  const now = new Date();
+  const dayOfWeek = now.getDay(); // 0 = Sunday ... 6 = Saturday
+  const diffToMonday = dayOfWeek === 0 ? -6 : 1 - dayOfWeek;
+  const monday = new Date(now.getFullYear(), now.getMonth(), now.getDate() + diffToMonday);
+  const sunday = new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + 6);
+  return `${formatDateOnly(monday)}T00:00:00 : ${formatDateOnly(sunday)}T23:59:59`;
+}
+
+function getCurrentMonthOnlyTimeRange(): string {
+  const now = new Date();
+  const firstDay = new Date(now.getFullYear(), now.getMonth(), 1);
+  const lastDay = new Date(now.getFullYear(), now.getMonth() + 1, 0);
+  return `${formatDateOnly(firstDay)}T00:00:00 : ${formatDateOnly(lastDay)}T23:59:59`;
+}
+
 function fillNativeFilters(
   filterConfig: FilterConfiguration,
   mergedDataMask: DataMaskStateWithId,
@@ -126,6 +165,36 @@ function fillNativeFilters(
         ...mergedDataMask[filter.id],
         ...filter.defaultDataMask,
       };
+    }
+    // Dynamically inject a default time range for filters with defaultFillterTimeNow/
+    // defaultFillterWeekNow/defaultFillterMonthNow: "filter_time" defaults to today,
+    // the current week (Mon-Sun) or the current month (1st-last day) respectively;
+    // other filter types (e.g. month range) keep the previous-month-to-current-month range.
+    if (!mergedDataMask[filter.id]?.filterState?.value) {
+      let timeRange: string | undefined;
+      if (filter.controlValues?.defaultFillterTimeNow) {
+        timeRange =
+          filter.filterType === 'filter_time'
+            ? getCurrentDayTimeRange()
+            : getPrevToCurrentMonthTimeRange();
+      } else if (
+        filter.filterType === 'filter_time' &&
+        filter.controlValues?.defaultFillterWeekNow
+      ) {
+        timeRange = getCurrentWeekTimeRange();
+      } else if (
+        filter.filterType === 'filter_time' &&
+        filter.controlValues?.defaultFillterMonthNow
+      ) {
+        timeRange = getCurrentMonthOnlyTimeRange();
+      }
+      if (timeRange) {
+        mergedDataMask[filter.id] = {
+          ...mergedDataMask[filter.id],
+          extraFormData: { time_range: timeRange },
+          filterState: { value: timeRange },
+        };
+      }
     }
   });
 

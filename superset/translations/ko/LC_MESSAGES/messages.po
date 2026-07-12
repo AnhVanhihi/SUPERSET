@@ -1251,7 +1251,7 @@ msgid "Align +/-"
 msgstr ""
 
 msgid "All"
-msgstr ""
+msgstr "전체"
 
 #, fuzzy, python-format
 msgid "All %s hidden columns"
@@ -2039,7 +2039,7 @@ msgid "BOOLEAN"
 msgstr ""
 
 msgid "Back"
-msgstr ""
+msgstr "뒤로"
 
 msgid "Back to all"
 msgstr ""
@@ -2942,7 +2942,7 @@ msgid "Clause"
 msgstr ""
 
 msgid "Clear"
-msgstr ""
+msgstr "지우기"
 
 #, fuzzy
 msgid "Clear Sort"
@@ -3098,7 +3098,7 @@ msgid "Collapse tab content"
 msgstr ""
 
 msgid "Color"
-msgstr ""
+msgstr "색상"
 
 msgid "Color +/-"
 msgstr ""
@@ -3503,7 +3503,7 @@ msgid "Copied to clipboard!"
 msgstr ""
 
 msgid "Copy"
-msgstr ""
+msgstr "복사"
 
 msgid "Copy SELECT statement"
 msgstr ""
@@ -3627,7 +3627,7 @@ msgid "Country Map"
 msgstr ""
 
 msgid "Create"
-msgstr ""
+msgstr "만들기"
 
 #, fuzzy
 msgid "Create Tag"
@@ -4934,7 +4934,7 @@ msgid "Dotted"
 msgstr "테이블 수정"
 
 msgid "Download"
-msgstr ""
+msgstr "다운로드"
 
 msgid "Download as Image"
 msgstr ""
@@ -5044,7 +5044,7 @@ msgid "Dttm"
 msgstr "날짜/시간"
 
 msgid "Duplicate"
-msgstr ""
+msgstr "복제"
 
 #, python-format
 msgid "Duplicate column name(s): %(columns)s"
@@ -5302,7 +5302,7 @@ msgid "Elevation"
 msgstr "생성자"
 
 msgid "Email"
-msgstr ""
+msgstr "이메일"
 
 #, fuzzy
 msgid "Email is required"
@@ -5788,7 +5788,7 @@ msgid "Experimental"
 msgstr ""
 
 msgid "Explore"
-msgstr ""
+msgstr "탐색"
 
 #, python-format
 msgid "Explore - %(table)s"
@@ -5798,7 +5798,7 @@ msgid "Explore the result set in the data exploration view"
 msgstr ""
 
 msgid "Export"
-msgstr ""
+msgstr "내보내기"
 
 #, fuzzy
 msgid "Export All Data"
@@ -6210,7 +6210,7 @@ msgid "Find"
 msgstr "실패"
 
 msgid "Finish"
-msgstr ""
+msgstr "완료"
 
 msgid "First"
 msgstr ""
@@ -6549,7 +6549,7 @@ msgid "Group Key"
 msgstr ""
 
 msgid "Group by"
-msgstr ""
+msgstr "그룹화"
 
 msgid "Group remaining as \"Others\""
 msgstr ""
@@ -6641,7 +6641,7 @@ msgid "Histogram"
 msgstr ""
 
 msgid "Home"
-msgstr ""
+msgstr "홈"
 
 #, fuzzy
 msgid "Horizon Chart"
@@ -6774,7 +6774,7 @@ msgid "Impersonate logged in user (Presto, Trino, Drill, Hive, and Google Sheets
 msgstr ""
 
 msgid "Import"
-msgstr ""
+msgstr "가져오기"
 
 #, python-format
 msgid "Import %s"
@@ -7654,7 +7654,7 @@ msgid "Loading timezones..."
 msgstr ""
 
 msgid "Loading..."
-msgstr ""
+msgstr "로딩 중..."
 
 #, fuzzy
 msgid "Local"
@@ -7846,7 +7846,7 @@ msgid "Matrixify"
 msgstr ""
 
 msgid "Max"
-msgstr ""
+msgstr "최댓값"
 
 msgid "Max Bubble Size"
 msgstr ""
@@ -8064,7 +8064,7 @@ msgid "Miles"
 msgstr "필터"
 
 msgid "Min"
-msgstr ""
+msgstr "최솟값"
 
 #, fuzzy
 msgid "Min Periods"
@@ -8360,7 +8360,7 @@ msgid "New tab (Ctrl + t)"
 msgstr ""
 
 msgid "Next"
-msgstr ""
+msgstr "다음"
 
 #, fuzzy
 msgid "Nightingale"
@@ -8587,7 +8587,7 @@ msgid "Node size"
 msgstr ""
 
 msgid "None"
-msgstr ""
+msgstr "없음"
 
 msgid "None -> Arrow"
 msgstr ""
@@ -9055,7 +9055,7 @@ msgid "Owned Created or Favored"
 msgstr ""
 
 msgid "Owner"
-msgstr ""
+msgstr "소유자"
 
 msgid "Owners"
 msgstr ""
@@ -9565,7 +9565,7 @@ msgid "Preview uploaded file"
 msgstr "엑셀 업로드"
 
 msgid "Previous"
-msgstr ""
+msgstr "이전"
 
 msgid "Previous Line"
 msgstr ""
@@ -9657,7 +9657,7 @@ msgid "Queries"
 msgstr "저장된 Query"
 
 msgid "Query"
-msgstr ""
+msgstr "쿼리"
 
 #, python-format
 msgid "Query %s: %s"
@@ -10271,7 +10271,7 @@ msgid "Round cap"
 msgstr ""
 
 msgid "Row"
-msgstr ""
+msgstr "행"
 
 #, fuzzy
 msgid "Row Level Security"
@@ -10296,7 +10296,7 @@ msgid "Row limit"
 msgstr ""
 
 msgid "Rows"
-msgstr ""
+msgstr "행"
 
 msgid "Rows per page, 0 means no pagination"
 msgstr ""
@@ -10319,7 +10319,7 @@ msgid "Rule added"
 msgstr ""
 
 msgid "Run"
-msgstr ""
+msgstr "실행"
 
 msgid "Run a query to display query history"
 msgstr ""
@@ -11276,7 +11276,7 @@ msgid ""
 msgstr ""
 
 msgid "Settings"
-msgstr ""
+msgstr "설정"
 
 msgid "Settings for time series"
 msgstr ""
@@ -11718,7 +11718,7 @@ msgid "Sorry, your browser does not support copying. Use Ctrl / Cmd + C!"
 msgstr ""
 
 msgid "Sort"
-msgstr ""
+msgstr "정렬"
 
 #, fuzzy
 msgid "Sort Ascending"
@@ -12018,7 +12018,7 @@ msgid "Subdomain"
 msgstr ""
 
 msgid "Submit"
-msgstr ""
+msgstr "제출"
 
 #, fuzzy
 msgid "Subtitle"
@@ -12028,7 +12028,7 @@ msgid "Subtotal"
 msgstr ""
 
 msgid "Success"
-msgstr ""
+msgstr "성공"
 
 #, fuzzy
 msgid "Successfully changed dataset!"
@@ -12041,7 +12041,7 @@ msgid "Suffix to apply after the percentage display"
 msgstr ""
 
 msgid "Sum"
-msgstr ""
+msgstr "합산"
 
 msgid "Sum as Fraction of Columns"
 msgstr ""
@@ -12240,7 +12240,7 @@ msgid "Tabular"
 msgstr ""
 
 msgid "Tag"
-msgstr ""
+msgstr "태그"
 
 #, fuzzy
 msgid "Tag could not be created."
@@ -13710,7 +13710,7 @@ msgid "Thursday"
 msgstr ""
 
 msgid "Time"
-msgstr ""
+msgstr "시간"
 
 #, fuzzy
 msgid "Time Column"
@@ -13980,7 +13980,7 @@ msgid "Top to Bottom"
 msgstr ""
 
 msgid "Total"
-msgstr ""
+msgstr "합계"
 
 #, python-format
 msgid "Total (%(aggfunc)s)"
@@ -14335,7 +14335,7 @@ msgid "Unverified"
 msgstr "수정됨"
 
 msgid "Update"
-msgstr ""
+msgstr "업데이트"
 
 #, fuzzy
 msgid "Update chart"
@@ -14576,7 +14576,7 @@ msgid "Validating..."
 msgstr ""
 
 msgid "Value"
-msgstr ""
+msgstr "값"
 
 #, fuzzy
 msgid "Value Aggregation"
@@ -14824,7 +14824,7 @@ msgid "Warehouse"
 msgstr ""
 
 msgid "Warning"
-msgstr ""
+msgstr "경고"
 
 msgid "Warning!"
 msgstr ""
@@ -16501,3 +16501,70 @@ msgstr ""
 
 msgid "© Layer attribution"
 msgstr ""
+
+msgid "Size"
+msgstr "크기"
+
+msgid "Refresh"
+msgstr "새로고침"
+
+msgid "Undo"
+msgstr "실행 취소"
+
+msgid "Redo"
+msgstr "다시 실행"
+
+msgid "Move"
+msgstr "이동"
+
+msgid "Rename"
+msgstr "이름 변경"
+
+msgid "Offset"
+msgstr "오프셋"
+
+msgid "Date"
+msgstr "날짜"
+
+msgid "Format"
+msgstr "형식"
+
+msgid "Language"
+msgstr "언어"
+
+msgid "Permission"
+msgstr "권한"
+
+msgid "Profile"
+msgstr "프로필"
+
+msgid "My Dashboards"
+msgstr "내 대시보드"
+
+msgid "SQL Query History"
+msgstr "SQL 쿼리 기록"
+
+msgid "Restore"
+msgstr "복원"
+
+msgid "Copied!"
+msgstr "복사됨!"
+
+msgid "Copy SQL"
+msgstr "SQL 복사"
+
+msgid "Restore this SQL to the editor"
+msgstr "이 SQL을 편집기에 복원"
+
+msgid "No query history found for this dataset."
+msgstr "이 데이터셋의 쿼리 기록이 없습니다."
+
+msgid "View SQL query history"
+msgstr "SQL 쿼리 기록 보기"
+
+msgid "by"
+msgstr "작성자"
+
+msgid "Order by"
+msgstr "정렬 기준"
+

@@ -17,6 +17,11 @@
  * under the License.
  */
 import {
+  decodeScheduledRefresh,
+  encodeDailyScheduledRefresh,
+  encodeHourlyScheduledRefresh,
+  getNextRefreshDelayMs,
+  getRefreshFrequencyLabel,
   getRefreshWarningMessage,
   validateRefreshFrequency,
 } from './RefreshFrequencySelect';
@@ -37,4 +42,39 @@ test('getRefreshWarningMessage normalizes refreshLimit', () => {
   expect(getRefreshWarningMessage(5, 10000, 'warn')).toBe('warn');
   expect(getRefreshWarningMessage(5, 10, 'warn')).toBe('warn');
   expect(getRefreshWarningMessage(15, 10000, 'warn')).toBeNull();
+});
+
+test('encodes and decodes custom daily scheduled refresh frequency', () => {
+  const frequency = encodeDailyScheduledRefresh(7, 30);
+
+  expect(decodeScheduledRefresh(frequency)).toEqual({
+    type: 'daily',
+    hour: 7,
+    minute: 30,
+  });
+  expect(getRefreshFrequencyLabel(frequency)).toBe('Every day at 07:30');
+});
+
+test('encodes and decodes custom hourly scheduled refresh frequency', () => {
+  const frequency = encodeHourlyScheduledRefresh(5);
+
+  expect(decodeScheduledRefresh(frequency)).toEqual({
+    type: 'hourly',
+    minute: 5,
+  });
+  expect(getRefreshFrequencyLabel(frequency)).toBe('Every hour at minute 05');
+});
+
+test('gets the next delay for custom daily scheduled refresh frequency', () => {
+  const frequency = encodeDailyScheduledRefresh(12, 0);
+  const currentDate = new Date('2026-06-07T11:30:00');
+
+  expect(getNextRefreshDelayMs(frequency, currentDate)).toBe(30 * 60 * 1000);
+});
+
+test('gets the next delay for custom hourly scheduled refresh frequency', () => {
+  const frequency = encodeHourlyScheduledRefresh(5);
+  const currentDate = new Date('2026-06-07T11:06:00');
+
+  expect(getNextRefreshDelayMs(frequency, currentDate)).toBe(59 * 60 * 1000);
 });

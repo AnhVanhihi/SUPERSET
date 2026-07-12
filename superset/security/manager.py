@@ -23,12 +23,17 @@ import time
 from collections import defaultdict
 from typing import Any, Callable, cast, NamedTuple, Optional, TYPE_CHECKING
 
-from flask import current_app, Flask, g, Request
+from flask import current_app, Flask, g, request, Request, Response
 from flask_appbuilder import Model
+from flask_appbuilder.api import expose, safe
 from flask_appbuilder.models.filters import BaseFilter
+from flask_appbuilder.security.decorators import permission_name, protect
 from flask_appbuilder.security.sqla.apis import GroupApi, RoleApi, UserApi
 from flask_appbuilder.security.sqla.apis.permission_view_menu.api import (
     PermissionViewMenuApi,
+)
+from flask_appbuilder.security.sqla.apis.user.validator import (
+    PasswordComplexityValidator,
 )
 from flask_appbuilder.security.sqla.manager import SecurityManager
 from flask_appbuilder.security.sqla.models import (
@@ -50,9 +55,10 @@ from flask_appbuilder.security.views import (
 from flask_babel import lazy_gettext as _
 from flask_login import AnonymousUserMixin, LoginManager
 from jwt.api_jwt import _jwt_global_obj
+from marshmallow import fields, Schema, ValidationError
 from sqlalchemy import and_, inspect, or_
 from sqlalchemy.engine.base import Connection
-from sqlalchemy.orm import eagerload
+from sqlalchemy.orm import joinedload
 from sqlalchemy.orm.mapper import Mapper
 from sqlalchemy.orm.query import Query as SqlaQuery
 from sqlalchemy.sql import exists
@@ -198,6 +204,16 @@ class ExcludeUsersFilter(BaseFilter):  # pylint: disable=too-few-public-methods
         return query
 
 
+class UserResetPasswordSchema(Schema):
+    """Payload for resetting a user's password."""
+
+    password = fields.String(
+        required=True,
+        validate=[PasswordComplexityValidator()],
+        metadata={"description": "The user's password for authentication"},
+    )
+
+
 class SupersetUserApi(UserApi):
     """
     Overriding the UserApi to be able to delete users and filter excluded users
@@ -220,6 +236,7 @@ class SupersetUserApi(UserApi):
         "created_on",
         "changed_on",
     ]
+    reset_password_schema = UserResetPasswordSchema()
 
     def pre_delete(self, item: Model) -> None:
         """
@@ -256,6 +273,72 @@ class SupersetUserApi(UserApi):
                 "target_user_id": item.id,
             },
         )
+
+    @expose("/<pk>/reset_password/", methods=("POST",))
+    @protect()
+    @safe
+    @permission_name("put")
+    def reset_password(self, pk: int) -> Response:
+        """Reset a user's password.
+        ---
+        post:
+          summary: Reset a user's password
+          parameters:
+          - in: path
+            schema:
+              type: integer
+            name: pk
+          requestBody:
+            required: true
+            content:
+              application/json:
+                schema:
+                  type: object
+                  properties:
+                    password:
+                      type: string
+                  required:
+                    - password
+          responses:
+            200:
+              description: User password reset successfully
+              content:
+                application/json:
+                  schema:
+                    type: object
+                    properties:
+                      message:
+                        type: string
+            400:
+              $ref: '#/components/responses/400'
+            401:
+              $ref: '#/components/responses/401'
+            403:
+              $ref: '#/components/responses/403'
+            404:
+              $ref: '#/components/responses/404'
+        """
+        if not request.is_json:
+            return self.response_400(message="Request is not JSON")
+
+        try:
+            payload = self.reset_password_schema.load(request.json)
+            model = self.datamodel.get(pk, self._base_filters)
+            if not model:
+                return self.response_404()
+
+            self.pre_update(model, payload)
+            self.datamodel.edit(model)
+            _log_audit_event(
+                "UserPasswordReset",
+                {
+                    "target_username": model.username,
+                    "target_user_id": model.id,
+                },
+            )
+            return self.response(200, message="OK")
+        except ValidationError as error:
+            return self.response_400(message=error.messages)
 
 
 class SupersetGroupApi(GroupApi):
@@ -429,6 +512,7 @@ class SupersetSecurityManager(  # pylint: disable=too-many-public-methods
         "CssTemplate",
         "Dataset",
         "Datasource",
+        "FactoryStatus",
     } | READ_ONLY_MODEL_VIEWS
 
     GAMMA_EXCLUDED_PVMS = {
@@ -573,6 +657,9 @@ class SupersetSecurityManager(  # pylint: disable=too-many-public-methods
         # Dashboard filter interactions
         ("can_read", "DashboardFilterStateRestApi"),
         ("can_write", "DashboardFilterStateRestApi"),
+        # Factory status viewing
+        ("can_read", "FactoryStatus"),
+        ("menu_access", "Factory Status"),
         # API access for chart rendering
         ("can_time_range", "Api"),
         ("can_query_form_data", "Api"),
@@ -1421,6 +1508,7 @@ class SupersetSecurityManager(  # pylint: disable=too-many-public-methods
         self.add_permission_view_menu("can_drill", "Dashboard")
         self.add_permission_view_menu("can_tag", "Chart")
         self.add_permission_view_menu("can_tag", "Dashboard")
+        self.add_permission_view_menu("menu_access", "Factory Status")
 
     def create_missing_perms(self) -> None:
         """
@@ -1540,8 +1628,8 @@ class SupersetSecurityManager(  # pylint: disable=too-many-public-methods
         pvms = (
             self.session.query(self.permissionview_model)
             .options(
-                eagerload(self.permissionview_model.permission),
-                eagerload(self.permissionview_model.view_menu),
+                joinedload(self.permissionview_model.permission),
+                joinedload(self.permissionview_model.view_menu),
             )
             .all()
         )

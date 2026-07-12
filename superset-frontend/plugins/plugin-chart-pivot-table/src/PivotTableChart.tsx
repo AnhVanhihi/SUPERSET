@@ -379,7 +379,10 @@ export default function PivotTableChart(props: PivotTableProps) {
       ? [groupbyColumns, groupbyRows]
       : [groupbyRows, groupbyColumns];
 
-    if (metricsLayout === MetricsLayoutEnum.ROWS) {
+    if (
+      metricsLayout === MetricsLayoutEnum.ROWS ||
+      metricsLayout === MetricsLayoutEnum.CUSTOM
+    ) {
       rows_ = combineMetric ? [...rows_, METRIC_KEY] : [METRIC_KEY, ...rows_];
     } else {
       cols_ = combineMetric ? [...cols_, METRIC_KEY] : [METRIC_KEY, ...cols_];
@@ -595,6 +598,9 @@ export default function PivotTableChart(props: PivotTableProps) {
       cellBackgroundColor: theme.colorBgBase,
       cellTextColor: theme.colorPrimaryText,
       activeHeaderBackgroundColor: theme.colorPrimaryBg,
+      hideColAttrNames: metricsLayout === MetricsLayoutEnum.CUSTOM,
+      hiddenRowAttrs:
+        metricsLayout === MetricsLayoutEnum.CUSTOM ? [METRIC_KEY] : [],
     }),
     [
       colTotals,
@@ -602,6 +608,7 @@ export default function PivotTableChart(props: PivotTableProps) {
       dateFormatters,
       emitCrossFilters,
       metricColorFormatters,
+      metricsLayout,
       rowTotals,
       rowSubTotals,
       selectedFilters,

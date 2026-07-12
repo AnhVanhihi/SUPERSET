@@ -31,7 +31,12 @@ import {
 import { Group, Role, UserObject } from 'src/pages/UsersList/types';
 import { Actions } from 'src/constants';
 import { BaseUserListModalProps, FormValues } from './types';
-import { createUser, updateUser, atLeastOneRoleOrGroup } from './utils';
+import {
+  createUser,
+  updateUser,
+  resetUserPassword,
+  atLeastOneRoleOrGroup,
+} from './utils';
 
 export interface UserModalProps extends BaseUserListModalProps {
   roles: Role[];
@@ -281,5 +286,79 @@ export const UserListAddModal = (
 export const UserListEditModal = (
   props: Omit<UserModalProps, 'isEditMode'> & { user: UserObject },
 ) => <UserListModal {...props} isEditMode />;
+
+export interface UserListResetPasswordModalProps
+  extends BaseUserListModalProps {
+  user: UserObject;
+}
+
+export function UserListResetPasswordModal({
+  show,
+  onHide,
+  onSave,
+  user,
+}: UserListResetPasswordModalProps) {
+  const { addDangerToast, addSuccessToast } = useToasts();
+
+  const handleFormSubmit = async (values: FormValues) => {
+    try {
+      await resetUserPassword(user.id, String(values.password));
+      addSuccessToast(t('The password reset was successful'));
+    } catch (error) {
+      addDangerToast(
+        t('There was an error resetting the password. Please, try again.'),
+      );
+      throw error;
+    }
+  };
+
+  return (
+    <FormModal
+      show={show}
+      onHide={onHide}
+      name="Reset Password"
+      title={t('Reset password')}
+      onSave={onSave}
+      formSubmitHandler={handleFormSubmit}
+      requiredFields={['password', 'confirmPassword']}
+      initialValues={{}}
+    >
+      <FormItem
+        name="password"
+        label={t('Password')}
+        rules={[{ required: true, message: t('Password is required') }]}
+      >
+        <Input.Password
+          name="password"
+          placeholder={t("Enter the user's password")}
+        />
+      </FormItem>
+      <FormItem
+        name="confirmPassword"
+        label={t('Confirm Password')}
+        dependencies={['password']}
+        rules={[
+          {
+            required: true,
+            message: t('Please confirm your password'),
+          },
+          ({ getFieldValue }) => ({
+            validator(_, value) {
+              if (!value || getFieldValue('password') === value) {
+                return Promise.resolve();
+              }
+              return Promise.reject(new Error(t('Passwords do not match!')));
+            },
+          }),
+        ]}
+      >
+        <Input.Password
+          name="confirmPassword"
+          placeholder={t("Confirm the user's password")}
+        />
+      </FormItem>
+    </FormModal>
+  );
+}
 
 export default UserListModal;

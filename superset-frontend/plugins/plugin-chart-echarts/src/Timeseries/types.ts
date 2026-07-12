@@ -94,6 +94,9 @@ export type EchartsTimeseriesFormData = QueryFormData & {
   xAxisLabelRotation: number;
   xAxisLabelInterval: number | string;
   showValue: boolean;
+  valueLabelRotation?: number;
+  valueLabelPosition?: string;
+  valueLabelMargin?: number;
   onlyTotal: boolean;
   showExtraControls: boolean;
   percentageThreshold: number;

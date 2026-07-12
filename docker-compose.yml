@@ -42,8 +42,8 @@ x-common-build: &common-build
     - apache/superset-cache:3.10-slim-trixie
   args:
     DEV_MODE: "true"
-    INCLUDE_CHROMIUM: ${INCLUDE_CHROMIUM:-false}
-    INCLUDE_FIREFOX: ${INCLUDE_FIREFOX:-false}
+    INCLUDE_CHROMIUM: ${INCLUDE_CHROMIUM:-true}
+    # INCLUDE_FIREFOX: ${INCLUDE_FIREFOX:-true}
     BUILD_TRANSLATIONS: ${BUILD_TRANSLATIONS:-false}
 
 services:
@@ -132,7 +132,7 @@ services:
 
       # Mount config file. Create your own docker/superset-websocket/config.json
       # for custom settings, then point to it here. Do not use this example in production.
-      - ./docker/superset-websocket/config.example.json:/home/superset-websocket/config.json:ro
+      - ./docker/superset-websocket/config.json:/home/superset-websocket/config.json:ro
     environment:
       - PORT=8080
       - REDIS_HOST=redis

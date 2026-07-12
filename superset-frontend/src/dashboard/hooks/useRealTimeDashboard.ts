@@ -18,6 +18,7 @@
  */
 import { useCallback, useMemo } from 'react';
 import { useSelector, useDispatch } from 'react-redux';
+import { isRefreshEnabled } from 'src/dashboard/components/RefreshFrequency/RefreshFrequencySelect';
 import { AutoRefreshStatus } from '../types/autoRefresh';
 import { DashboardState, RootState } from '../types';
 import {
@@ -36,10 +37,10 @@ type DashboardStateRoot = {
 
 /**
  * Selector: Determines if this is a "real-time" dashboard.
- * A dashboard is real-time if it has an auto-refresh frequency > 0.
+ * A dashboard is real-time if it has interval or scheduled auto-refresh.
  */
 export const selectIsRealTimeDashboard = (state: DashboardStateRoot): boolean =>
-  (state.dashboardState?.refreshFrequency ?? 0) > 0;
+  isRefreshEnabled(state.dashboardState?.refreshFrequency ?? 0);
 
 /**
  * Selector: Determines if auto-refresh is manually paused (by user action).
@@ -73,7 +74,7 @@ export const selectEffectiveRefreshStatus = (
   const { dashboardState } = state;
 
   // Not a real-time dashboard
-  if ((dashboardState?.refreshFrequency ?? 0) <= 0) {
+  if (!isRefreshEnabled(dashboardState?.refreshFrequency ?? 0)) {
     return AutoRefreshStatus.Idle;
   }
 

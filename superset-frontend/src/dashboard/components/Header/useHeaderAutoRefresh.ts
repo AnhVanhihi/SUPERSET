@@ -27,6 +27,7 @@ import { useAutoRefreshTabPause } from 'src/dashboard/hooks/useAutoRefreshTabPau
 import { useRealTimeDashboard } from 'src/dashboard/hooks/useRealTimeDashboard';
 import { useAutoRefreshContext } from 'src/dashboard/contexts/AutoRefreshContext';
 import { AutoRefreshStatus } from 'src/dashboard/types/autoRefresh';
+import { getNextRefreshDelayMs } from 'src/dashboard/components/RefreshFrequency/RefreshFrequencySelect';
 
 type RefreshLogEventPayload = {
   action: string;
@@ -245,10 +246,11 @@ export const useHeaderAutoRefresh = ({
   }, []);
 
   const startPeriodicRender = useCallback(
-    (intervalMs: number) => {
+    (frequency: number) => {
       stopPeriodicRender();
 
-      if (intervalMs <= 0) {
+      const firstDelayMs = getNextRefreshDelayMs(frequency);
+      if (firstDelayMs <= 0) {
         return;
       }
 
@@ -267,17 +269,18 @@ export const useHeaderAutoRefresh = ({
           chartId => timedRefreshImmuneSlices.indexOf(chartId) === -1,
         );
         const force = autoRefreshMode !== 'fetch';
+        const currentDelayMs = getNextRefreshDelayMs(frequency);
 
         Promise.resolve(
           executeRefresh(
             affectedCharts,
             force,
             true,
-            intervalMs,
+            currentDelayMs,
             {
               action: LOG_ACTIONS_PERIODIC_RENDER_DASHBOARD,
               metadata: {
-                interval: intervalMs,
+                interval: currentDelayMs,
                 chartCount: affectedCharts.length,
               },
             },
@@ -294,12 +297,12 @@ export const useHeaderAutoRefresh = ({
             }
             refreshTimerRef.current = setTimeout(
               runPeriodicRefresh,
-              intervalMs,
+              getNextRefreshDelayMs(frequency),
             );
           });
       };
 
-      refreshTimerRef.current = setTimeout(runPeriodicRefresh, intervalMs);
+      refreshTimerRef.current = setTimeout(runPeriodicRefresh, firstDelayMs);
     },
     [
       autoRefreshMode,
@@ -316,7 +319,7 @@ export const useHeaderAutoRefresh = ({
       return;
     }
 
-    startPeriodicRender(refreshFrequency * 1000);
+    startPeriodicRender(refreshFrequency);
   }, [isPaused, refreshFrequency, startPeriodicRender, stopPeriodicRender]);
 
   const forceRefresh = useCallback(() => {
@@ -344,7 +347,7 @@ export const useHeaderAutoRefresh = ({
         chartId => timedRefreshImmuneSlices.indexOf(chartId) === -1,
       );
       executeRefresh(affectedCharts, true, true, 0, null, true).finally(() => {
-        startPeriodicRender(refreshFrequency * 1000);
+        startPeriodicRender(refreshFrequency);
       });
     } else {
       setPaused(true);
@@ -378,7 +381,7 @@ export const useHeaderAutoRefresh = ({
   }, [chartIds, executeRefresh, isLoading, timedRefreshImmuneSlices]);
 
   const handleRestartTimer = useCallback(() => {
-    startPeriodicRender(refreshFrequency * 1000);
+    startPeriodicRender(refreshFrequency);
   }, [refreshFrequency, startPeriodicRender]);
 
   const handleStopTimer = useCallback(() => {

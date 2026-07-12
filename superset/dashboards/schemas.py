@@ -146,6 +146,8 @@ class DashboardJSONMetadataSchema(Schema):
     # for charts - can be overridden by chart_configuration for each chart
     global_chart_configuration = fields.Dict()
     chart_customization_config = fields.List(fields.Dict(), allow_none=True)
+    dashboard_chart_rotator = fields.Dict(allow_none=True)
+    dashboard_hidden_charts = fields.List(fields.Integer(), allow_none=True)
     timed_refresh_immune_slices = fields.List(fields.Integer())
     # deprecated wrt dashboard-native filters
     filter_scopes = fields.Dict()

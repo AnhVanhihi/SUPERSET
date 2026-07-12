@@ -356,7 +356,7 @@ AUTH_RATE_LIMIT = "5 per second"
 APP_NAME = "Superset"
 
 # Specify the App icon
-APP_ICON = "/static/assets/images/superset-logo-horiz.png"
+APP_ICON = "/static/assets/images/logo-Dowoo1.png"
 
 # Specify where clicking the logo would take the user'
 # Default value of None will take you to '/superset/welcome'
@@ -419,31 +419,31 @@ BABEL_DEFAULT_LOCALE = "en"
 # Your application default translation path
 BABEL_DEFAULT_FOLDER = "superset/translations"
 # The allowed translation for your app
-LANGUAGES = {
-    "en": {"flag": "us", "name": "English"},
-    "es": {"flag": "es", "name": "Spanish"},
-    "it": {"flag": "it", "name": "Italian"},
-    "fr": {"flag": "fr", "name": "French"},
-    "zh": {"flag": "cn", "name": "Chinese"},
-    "zh_TW": {"flag": "tw", "name": "Traditional Chinese"},
-    "ja": {"flag": "jp", "name": "Japanese"},
-    "de": {"flag": "de", "name": "German"},
-    "pl": {"flag": "pl", "name": "Polish"},
-    "pt": {"flag": "pt", "name": "Portuguese"},
-    "pt_BR": {"flag": "br", "name": "Brazilian Portuguese"},
-    "ru": {"flag": "ru", "name": "Russian"},
-    "ko": {"flag": "kr", "name": "Korean"},
-    "cs": {"flag": "cz", "name": "Czech"},
-    "sk": {"flag": "sk", "name": "Slovak"},
-    "sl": {"flag": "si", "name": "Slovenian"},
-    "lv": {"flag": "lv", "name": "Latvian"},
-    "nl": {"flag": "nl", "name": "Dutch"},
-    "uk": {"flag": "ua", "name": "Ukrainian"},
-    "mi": {"flag": "nz", "name": "Māori"},
-}
+# LANGUAGES = {
+#     "en": {"flag": "us", "name": "English"},
+#     "es": {"flag": "es", "name": "Spanish"},
+#     "it": {"flag": "it", "name": "Italian"},
+#     "fr": {"flag": "fr", "name": "French"},
+#     "zh": {"flag": "cn", "name": "Chinese"},
+#     "zh_TW": {"flag": "tw", "name": "Traditional Chinese"},
+#     "ja": {"flag": "jp", "name": "Japanese"},
+#     "de": {"flag": "de", "name": "German"},
+#     "pl": {"flag": "pl", "name": "Polish"},
+#     "pt": {"flag": "pt", "name": "Portuguese"},
+#     "pt_BR": {"flag": "br", "name": "Brazilian Portuguese"},
+#     "ru": {"flag": "ru", "name": "Russian"},
+#     "ko": {"flag": "kr", "name": "Korean"},
+#     "cs": {"flag": "cz", "name": "Czech"},
+#     "sk": {"flag": "sk", "name": "Slovak"},
+#     "sl": {"flag": "si", "name": "Slovenian"},
+#     "lv": {"flag": "lv", "name": "Latvian"},
+#     "nl": {"flag": "nl", "name": "Dutch"},
+#     "uk": {"flag": "ua", "name": "Ukrainian"},
+#     "mi": {"flag": "nz", "name": "Māori"},
+# }
 # Turning off i18n by default as translation in most languages are
 # incomplete and not well maintained.
-LANGUAGES = {}
+LANGUAGES = {}  # commented out to enable language picker
 
 
 # Override the default d3 locale format
@@ -939,9 +939,9 @@ THEME_DEFAULT: Theme = {
         "brandAppName": APP_NAME,
         "brandLogoAlt": "Apache Superset",
         "brandLogoUrl": APP_ICON,
-        "brandLogoMargin": "18px 0",
+        "brandLogoMargin": "8px 0",
         "brandLogoHref": "/",
-        "brandLogoHeight": "24px",
+        "brandLogoHeight": "50px",
         # Spinner
         "brandSpinnerUrl": None,
         "brandSpinnerSvg": None,
@@ -1385,6 +1385,7 @@ class CeleryConfig:  # pylint: disable=too-few-public-methods
         "superset.tasks.thumbnails",
         "superset.tasks.cache",
         "superset.tasks.slack",
+        "superset.factory_status.tasks",
     )
     result_backend = "db+sqlite:///celery_results.sqlite"
     worker_prefetch_multiplier = 1
@@ -1403,6 +1404,16 @@ class CeleryConfig:  # pylint: disable=too-few-public-methods
         "reports.prune_log": {
             "task": "reports.prune_log",
             "schedule": crontab(minute=0, hour=0),
+        },
+        "factory_status.sync_alarm_summary": {
+            "task": "factory_status.sync_alarm_summary",
+            "schedule": crontab(minute="*/2", hour="*"),
+            "options": {"expires": 115},
+        },
+        "factory_status.sync_node_delay_time": {
+            "task": "factory_status.sync_node_delay_time",
+            "schedule": crontab(minute="*", hour="*"),
+            "options": {"expires": 55},
         },
         # Uncomment to enable pruning of the query table
         # "prune_query": {

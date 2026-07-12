@@ -27,6 +27,9 @@ import { PluginFilterHooks, PluginFilterStylesProps } from '../types';
 
 interface PluginFilterTimeCustomizeProps {
   defaultValue?: string | null;
+  defaultFillterTimeNow?: boolean | null;
+  defaultFillterWeekNow?: boolean | null;
+  defaultFillterMonthNow?: boolean | null;
 }
 
 export type PluginFilterSelectQueryFormData = QueryFormData &
@@ -44,4 +47,7 @@ export type PluginFilterTimeProps = PluginFilterStylesProps & {
 
 export const DEFAULT_FORM_DATA: PluginFilterTimeCustomizeProps = {
   defaultValue: null,
+  defaultFillterTimeNow: false,
+  defaultFillterWeekNow: false,
+  defaultFillterMonthNow: false,
 };

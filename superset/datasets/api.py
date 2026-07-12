@@ -111,6 +111,7 @@ class DatasetRestApi(BaseSupersetModelRestApi):
         "get_or_create_dataset",
         "warm_up_cache",
         "get_drill_info",
+        "query_history",
     }
     list_columns = [
         "id",
@@ -1357,6 +1358,75 @@ class DatasetRestApi(BaseSupersetModelRestApi):
             self.show_outer_default_load,
         )
         return self.response(200, result=dataset_schema.dump(dataset))
+
+    @expose("/<int:pk>/query_history/", methods=("GET",))
+    @protect()
+    @safe
+    @statsd_metrics
+    def query_history(self, pk: int) -> Response:
+        """Get SQL query history for a virtual dataset.
+        ---
+        get:
+          summary: Get dataset SQL query history
+          parameters:
+          - in: path
+            schema:
+              type: integer
+            name: pk
+            description: The dataset ID
+          responses:
+            200:
+              description: List of SQL history entries
+              content:
+                application/json:
+                  schema:
+                    type: object
+                    properties:
+                      result:
+                        type: array
+                        items:
+                          type: object
+            401:
+              $ref: '#/components/responses/401'
+            403:
+              $ref: '#/components/responses/403'
+            404:
+              $ref: '#/components/responses/404'
+        """
+        from superset import db
+        from superset.models.dataset_query_history import DatasetQueryHistory
+
+        dataset = DatasetDAO.find_by_id(pk)
+        if not dataset:
+            return self.response_404()
+
+        try:
+            security_manager.raise_for_ownership(dataset)
+        except Exception:  # noqa: BLE001
+            return self.response_403()
+
+        rows = (
+            db.session.query(DatasetQueryHistory)
+            .filter(DatasetQueryHistory.dataset_id == pk)
+            .order_by(DatasetQueryHistory.changed_on.desc())
+            .limit(50)
+            .all()
+        )
+
+        result = [
+            {
+                "id": r.id,
+                "sql": r.sql,
+                "changed_on": r.changed_on.isoformat() if r.changed_on else None,
+                "changed_by": (
+                    f"{r.changed_by.first_name} {r.changed_by.last_name}".strip()
+                    if r.changed_by
+                    else None
+                ),
+            }
+            for r in rows
+        ]
+        return self.response(200, result=result)
 
     @staticmethod
     def render_dataset_fields(

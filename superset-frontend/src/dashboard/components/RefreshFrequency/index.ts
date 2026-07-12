@@ -20,6 +20,13 @@
 export {
   RefreshFrequencySelect,
   REFRESH_FREQUENCY_OPTIONS,
+  decodeScheduledRefresh,
+  encodeDailyScheduledRefresh,
+  encodeHourlyScheduledRefresh,
+  getNextRefreshDelayMs,
+  getRefreshFrequencyLabel,
+  isRefreshEnabled,
+  isScheduledRefreshFrequency,
   validateRefreshFrequency,
   getRefreshWarningMessage,
 } from './RefreshFrequencySelect';

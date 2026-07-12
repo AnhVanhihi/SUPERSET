@@ -36,6 +36,7 @@ const StyledToastPresenter = styled.div<VisualProps>(
     margin-block: 50px;
     z-index: ${theme.zIndexPopupBase + 1};
     word-break: break-word;
+    pointer-events: none;
 
     height: calc(100vh - 100px);
 
@@ -104,6 +105,7 @@ const StyledToastPresenter = styled.div<VisualProps>(
       transform: translateY(-100%);
       white-space: pre-line;
       will-change: transform, opacity;
+      pointer-events: auto;
       transition:
         transform ${theme.motionDurationMid},
         opacity ${theme.motionDurationMid};

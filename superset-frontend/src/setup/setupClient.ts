@@ -17,11 +17,59 @@
  * under the License.
  */
 import { SupersetClient, ClientConfig } from '@superset-ui/core';
+import { t } from '@apache-superset/core/translation';
 import { logging } from '@apache-superset/core/utils';
+import { addDangerToast } from 'src/components/MessageToasts/actions';
+import { store } from 'src/views/store';
 import parseCookie from 'src/utils/parseCookie';
 import getBootstrapData from 'src/utils/getBootstrapData';
 
 const bootstrapData = getBootstrapData();
+let displayedForbiddenToast = false;
+let suppressForbiddenRejectionListenerAdded = false;
+
+function isForbiddenResponse(error: unknown) {
+  return (
+    typeof error === 'object' &&
+    error !== null &&
+    'status' in error &&
+    error.status === 403
+  );
+}
+
+function showForbiddenToast() {
+  if (displayedForbiddenToast) {
+    return;
+  }
+
+  displayedForbiddenToast = true;
+  store.dispatch(
+    addDangerToast(t('You do not have permission to access this resource.'), {
+      noDuplicate: true,
+    }),
+  );
+  window.setTimeout(() => {
+    displayedForbiddenToast = false;
+  }, 1000);
+}
+
+function suppressUnhandledForbiddenRejections() {
+  if (suppressForbiddenRejectionListenerAdded) {
+    return;
+  }
+
+  suppressForbiddenRejectionListenerAdded = true;
+  window.addEventListener(
+    'unhandledrejection',
+    event => {
+      if (isForbiddenResponse(event.reason)) {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+      }
+    },
+    true,
+  );
+}
 
 function getDefaultConfiguration(): ClientConfig {
   const csrfNode = document.querySelector<HTMLInputElement>('#csrf_token');
@@ -70,10 +118,13 @@ function getDefaultConfiguration(): ClientConfig {
     host: window.location?.host || '',
     csrfToken: csrfToken || cookieCSRFToken,
     fetchRetryOptions,
+    forbiddenHandler: showForbiddenToast,
   };
 }
 
 export default function setupClient(customConfig: Partial<ClientConfig> = {}) {
+  suppressUnhandledForbiddenRejections();
+
   SupersetClient.configure({
     ...getDefaultConfiguration(),
     ...customConfig,

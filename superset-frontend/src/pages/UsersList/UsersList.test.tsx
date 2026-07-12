@@ -194,4 +194,17 @@ describe('UsersList', () => {
     fireEvent.click(editAction);
     expect(screen.queryByTestId('Edit User-modal')).toBeInTheDocument();
   });
+
+  test('opens reset password modal when reset password button is clicked', async () => {
+    await renderAndWait();
+
+    const table = screen.getByRole('table');
+    expect(table).toBeInTheDocument();
+    const [resetPasswordAction] = within(table).queryAllByTestId(
+      'user-list-reset-password-action',
+    );
+    expect(resetPasswordAction).toBeInTheDocument();
+    fireEvent.click(resetPasswordAction);
+    expect(screen.queryByTestId('Reset Password-modal')).toBeInTheDocument();
+  });
 });

@@ -16,13 +16,13 @@
 # under the License.
 import logging
 import time
-from datetime import datetime, timedelta
+from datetime import timedelta
 
 import sqlalchemy as sa
 
 from superset import db
 from superset.commands.base import BaseCommand
-from superset.models.core import Log
+from superset.models.core import Log, vn_now
 
 logger = logging.getLogger(__name__)
 
@@ -65,7 +65,7 @@ class LogPruneCommand(BaseCommand):
 
         # Select all IDs that need to be deleted
         select_stmt = sa.select(Log.id).where(
-            Log.dttm < datetime.now() - timedelta(days=self.retention_period_days)
+            Log.dttm < vn_now() - timedelta(days=self.retention_period_days)
         )
 
         # Optionally limited by max_rows_per_run

@@ -78,6 +78,25 @@ const Dashboard = lazy(
   () => import(/* webpackChunkName: "Dashboard" */ 'src/pages/Dashboard'),
 );
 
+const FactoryStatus = lazy(
+  () =>
+    import(/* webpackChunkName: "FactoryStatus" */ 'src/pages/FactoryStatus'),
+);
+
+const FactoryStatusGroups = lazy(
+  () =>
+    import(
+      /* webpackChunkName: "FactoryStatusGroups" */ 'src/pages/FactoryStatusGroups'
+    ),
+);
+
+const FactoryStatusTaskConfigs = lazy(
+  () =>
+    import(
+      /* webpackChunkName: "FactoryStatusTaskConfigs" */ 'src/pages/FactoryStatusTaskConfigs'
+    ),
+);
+
 const DatabaseList = lazy(
   () => import(/* webpackChunkName: "DatabaseList" */ 'src/pages/DatabaseList'),
 );
@@ -228,6 +247,14 @@ export const routes: Routes = [
     Component: DashboardList,
   },
   {
+    path: '/factory-status/groups/',
+    Component: FactoryStatusGroups,
+  },
+  {
+    path: '/factory-status/',
+    Component: FactoryStatus,
+  },
+  {
     path: '/superset/dashboard/:idOrSlug/',
     Component: Dashboard,
   },
@@ -350,6 +377,10 @@ const isAdmin = isUserAdmin(user);
 
 if (isAdmin) {
   routes.push(
+    {
+      path: '/factory-status-settings/task-configs/',
+      Component: FactoryStatusTaskConfigs,
+    },
     {
       path: '/roles/',
       Component: RolesList,

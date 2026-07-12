@@ -32,34 +32,36 @@ ARG BUILD_TRANSLATIONS="false"
 FROM --platform=${BUILDPLATFORM} node:22-trixie-slim AS superset-node-ci
 ARG BUILD_TRANSLATIONS
 ENV BUILD_TRANSLATIONS=${BUILD_TRANSLATIONS}
-ARG DEV_MODE="false"           # Skip frontend build in dev mode
+ARG DEV_MODE="false"
 ENV DEV_MODE=${DEV_MODE}
 
-COPY docker/ /app/docker/
-# Arguments for build configuration
+COPY --chmod=755 docker/ /app/docker/
+
+# THÊM DÒNG NÀY - đảm bảo docker-init.sh có quyền execute
+RUN find /app/docker -name "*.sh" -type f -exec chmod +x {} \;
+
+RUN chmod +x /app/docker/*.sh
+
+# Fix CRLF line endings from Windows hosts and ensure scripts are executable
+RUN apt-get update && apt-get install -y --no-install-recommends dos2unix \
+    && rm -rf /var/lib/apt/lists/* \
+    && find /app/docker -name "*.sh" -type f -exec dos2unix {} \; \
+    && find /app/docker -name "*.sh" -type f -exec chmod 755 {} \;
+
 ARG NPM_BUILD_CMD="build"
 
-# Install system dependencies required for node-gyp
-RUN /app/docker/apt-install.sh build-essential python3 zstd
+RUN bash /app/docker/apt-install.sh build-essential python3 zstd
 
-# Define environment variables for frontend build
 ENV BUILD_CMD=${NPM_BUILD_CMD} \
     PUPPETEER_SKIP_CHROMIUM_DOWNLOAD=true
 
-# Run the frontend memory monitoring script
-RUN /app/docker/frontend-mem-nag.sh
+RUN bash /app/docker/frontend-mem-nag.sh
 
 WORKDIR /app/superset-frontend
 
-# Create necessary folders to avoid errors in subsequent steps
 RUN mkdir -p /app/superset/static/assets \
     /app/superset/translations
 
-# Mount package files and install dependencies if not in dev mode
-# NOTE: we mount packages and plugins as they are referenced in package.json as workspaces
-# ideally we'd COPY only their package.json. Here npm ci will be cached as long
-# as the full content of these folders don't change, yielding a decent cache reuse rate.
-# Note that it's not possible to selectively COPY or mount using blobs.
 RUN --mount=type=bind,source=./superset-frontend/package.json,target=./package.json \
     --mount=type=bind,source=./superset-frontend/package-lock.json,target=./package-lock.json \
     --mount=type=cache,target=/root/.cache \
@@ -70,7 +72,6 @@ RUN --mount=type=bind,source=./superset-frontend/package.json,target=./package.j
     echo "Skipping 'npm ci' in dev mode"; \
     fi
 
-# Runs the webpack build process
 COPY superset-frontend /app/superset-frontend
 
 ######################################################################
@@ -78,23 +79,20 @@ COPY superset-frontend /app/superset-frontend
 ######################################################################
 FROM superset-node-ci AS superset-node
 
-# Build the frontend if not in dev mode
 RUN --mount=type=cache,target=/root/.npm \
     if [ "${DEV_MODE}" = "false" ]; then \
     echo "Running 'npm run ${BUILD_CMD}'"; \
     npm run ${BUILD_CMD}; \
     else \
     echo "Skipping 'npm run ${BUILD_CMD}' in dev mode"; \
-    fi;
+    fi
 
-# Copy translation files
 COPY superset/translations /app/superset/translations
 
-# Build translations if enabled, then cleanup localization files
 RUN if [ "${BUILD_TRANSLATIONS}" = "true" ]; then \
     npm run build-translation; \
     fi; \
-    rm -rf /app/superset/translations/*/*/*.[po,mo];
+    rm -rf /app/superset/translations/*/*/*.[po,mo]
 
 
 ######################################################################
@@ -106,16 +104,19 @@ ARG SUPERSET_HOME="/app/superset_home"
 ENV SUPERSET_HOME=${SUPERSET_HOME}
 
 RUN mkdir -p ${SUPERSET_HOME}
+
 RUN useradd --user-group -d ${SUPERSET_HOME} -m --no-log-init --shell /bin/bash superset \
     && chmod -R 1777 ${SUPERSET_HOME} \
     && chown -R superset:superset ${SUPERSET_HOME}
 
-# Some bash scripts needed throughout the layers
+# Copy shell scripts and fix CRLF line endings from Windows hosts
 COPY --chmod=755 docker/*.sh /app/docker/
+
+RUN find /app/docker -name "*.sh" -type f -exec sed -i 's/\r$//' {} \; \
+    && find /app/docker -name "*.sh" -type f -exec chmod 755 {} \;
 
 RUN pip install --no-cache-dir --upgrade uv
 
-# Using uv as it's faster/simpler than pip
 RUN uv venv /app/.venv
 ENV PATH="/app/.venv/bin:${PATH}"
 
@@ -127,7 +128,6 @@ FROM python-base AS python-translation-compiler
 ARG BUILD_TRANSLATIONS
 ENV BUILD_TRANSLATIONS=${BUILD_TRANSLATIONS}
 
-# Install Python dependencies using docker/pip-install.sh
 COPY requirements/translations.txt requirements/
 RUN --mount=type=cache,target=/root/.cache/uv \
     . /app/.venv/bin/activate && /app/docker/pip-install.sh --requires-build-essential -r requirements/translations.txt
@@ -150,21 +150,23 @@ ENV SUPERSET_HOME="/app/superset_home" \
     PYTHONPATH="/app/pythonpath" \
     SUPERSET_PORT="8088"
 
-# Copy the entrypoints, make them executable in userspace
+# Copy the entrypoints and fix permissions
 COPY --chmod=755 docker/entrypoints /app/docker/entrypoints
 
+RUN find /app/docker/entrypoints -name "*.sh" -type f -exec sed -i 's/\r$//' {} \; \
+    && find /app/docker/entrypoints -name "*.sh" -type f -exec chmod 755 {} \;
+
 WORKDIR /app
-# Set up necessary directories
+
 RUN mkdir -p \
     ${PYTHONPATH} \
     superset/static \
     requirements \
     superset-frontend \
     apache_superset.egg-info \
-    requirements \
-    && touch superset/static/version_info.json
+    && touch superset/static/version_info.json \
+    && chown -R superset:superset superset/static
 
-# Install Playwright and optionally setup headless browsers
 ENV PLAYWRIGHT_BROWSERS_PATH=/usr/local/share/playwright-browsers
 
 ARG INCLUDE_CHROMIUM="false"
@@ -179,15 +181,13 @@ RUN --mount=type=cache,target=${SUPERSET_HOME}/.cache/uv \
     echo "Skipping browser installation"; \
     fi
 
-# Copy required files for Python build
 COPY pyproject.toml setup.py MANIFEST.in README.md ./
 COPY superset-frontend/package.json superset-frontend/
 COPY scripts/check-env.py scripts/
 
-# keeping for backward compatibility
-COPY --chmod=755 ./docker/entrypoints/run-server.sh /usr/bin/
+COPY --chmod=755 ./docker/entrypoints/run-server.sh /usr/bin/run-server.sh
+RUN sed -i 's/\r$//' /usr/bin/run-server.sh && chmod 755 /usr/bin/run-server.sh
 
-# Some debian libs
 RUN /app/docker/apt-install.sh \
     curl \
     libsasl2-dev \
@@ -196,19 +196,13 @@ RUN /app/docker/apt-install.sh \
     libecpg-dev \
     libldap2-dev
 
-# Create data directory for DuckDB examples database
-# The database file will be created at runtime when examples are loaded from Parquet files
 RUN mkdir -p /app/data && chown -R superset:superset /app/data
 
-# Copy compiled things from previous stages
 COPY --from=superset-node /app/superset/static/assets superset/static/assets
 
-# TODO, when the next version comes out, use --exclude superset/translations
 COPY superset superset
-# TODO in the meantime, remove the .po files
 RUN rm superset/translations/*/*/*.po
 
-# Merging translations from backend and frontend stages
 COPY --from=superset-node /app/superset/translations superset/translations
 COPY --from=python-translation-compiler /app/translations_mo superset/translations
 
@@ -221,17 +215,19 @@ EXPOSE ${SUPERSET_PORT}
 ######################################################################
 FROM python-common AS lean
 
-# Install Python dependencies using docker/pip-install.sh
 COPY requirements/base.txt requirements/
-
-# Copy superset-core package needed for editable install in base.txt
 COPY superset-core superset-core
 
 RUN --mount=type=cache,target=${SUPERSET_HOME}/.cache/uv \
     /app/docker/pip-install.sh --requires-build-essential -r requirements/base.txt
-# Install the superset package
+
 RUN --mount=type=cache,target=${SUPERSET_HOME}/.cache/uv \
     uv pip install -e .
+
+# Install oracledb with --no-deps to avoid pulling sqlalchemy>=2.0
+# The cx_Oracle shim is handled at runtime in superset_config.py
+RUN uv pip install --no-deps "oracledb>=2.0.0,<3.0.0"
+
 RUN python -m compileall /app/superset
 
 USER superset
@@ -241,28 +237,26 @@ USER superset
 ######################################################################
 FROM python-common AS dev
 
-# Debian libs needed for dev
-RUN /app/docker/apt-install.sh \
+RUN bash /app/docker/apt-install.sh \
     git \
     pkg-config \
     default-libmysqlclient-dev
 
-# Copy development requirements and install them
 COPY requirements/*.txt requirements/
-
-# Copy local packages needed for editable installs in development.txt
 COPY superset-core superset-core
 COPY superset-extensions-cli superset-extensions-cli
 
-# Install Python dependencies using docker/pip-install.sh
 RUN --mount=type=cache,target=${SUPERSET_HOME}/.cache/uv \
     /app/docker/pip-install.sh --requires-build-essential -r requirements/development.txt
-# Install the superset package
+
 RUN --mount=type=cache,target=${SUPERSET_HOME}/.cache/uv \
     uv pip install -e .
 
 RUN uv pip install .[postgres]
-RUN uv pip install oracledb
+
+# Install oracledb with --no-deps to avoid pulling sqlalchemy>=2.0
+RUN uv pip install --no-deps "oracledb>=2.0.0,<3.0.0"
+
 RUN python -m compileall /app/superset
 
 USER superset

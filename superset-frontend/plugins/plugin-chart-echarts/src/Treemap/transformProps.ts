@@ -60,16 +60,30 @@ export function formatLabel({
   labelType: EchartsTreemapLabelType;
   numberFormatter: ValueFormatter;
 }): string {
-  const { name = '', value } = params;
+  const { name = '', value, treePathInfo = [] } = params;
   const formattedValue = numberFormatter(value as number);
+  const percentFormatter = getNumberFormatter(NumberFormats.PERCENT_2_POINT);
+
+  // Calculate percent relative to parent (root level = total)
+  const currentNode = treePathInfo[treePathInfo.length - 1];
+  const parentNode = treePathInfo[treePathInfo.length - 2];
+  const percent: number =
+    parentNode?.value && (currentNode?.value as number) > 0
+      ? (currentNode.value as number) / (parentNode.value as number)
+      : 0;
+  const formattedPercent = percent > 0 ? percentFormatter(percent) : '';
 
   switch (labelType) {
     case EchartsTreemapLabelType.Key:
       return name;
     case EchartsTreemapLabelType.Value:
-      return formattedValue;
+      return formattedPercent
+        ? `${formattedValue}\n(${formattedPercent})`
+        : formattedValue;
     case EchartsTreemapLabelType.KeyValue:
-      return `${name}: ${formattedValue}`;
+      return formattedPercent
+        ? `${name}\n${formattedValue}\n(${formattedPercent})`
+        : `${name}\n${formattedValue}`;
     default:
       return name;
   }
@@ -125,7 +139,7 @@ export default function transformProps(
     currencyFormats = {},
     currencyCodeColumn,
   } = datasource;
-  const { setDataMask = () => {}, onContextMenu } = hooks;
+  const { setDataMask = () => { }, onContextMenu } = hooks;
   const coltypeMapping = getColtypesMapping(queriesData[0]);
   const BORDER_COLOR = theme.colorBgBase;
 
@@ -134,7 +148,6 @@ export default function transformProps(
     groupby = [],
     metric = '',
     labelType,
-    labelPosition,
     numberFormat,
     currencyFormat,
     dateFormat,
@@ -171,8 +184,15 @@ export default function transformProps(
   const metricLabel = getMetricLabel(metric);
   const groupbyLabels = groupby.map(getColumnLabel);
   const treeData = treeBuilder(data, groupbyLabels, metricLabel);
+
+  // Pre-compute total value to use for percentage-based font scaling
+  const totalValue: number = treeData.reduce(
+    (sum, node) => sum + (node.value as number),
+    0,
+  );
+
   const labelProps = {
-    color: theme.colorText,
+    color: '#ffffff',
   };
   const traverse = (treeNodes: TreeNode[], path: string[]) =>
     treeNodes.map(treeNode => {
@@ -184,6 +204,26 @@ export default function transformProps(
         }),
       });
       const newPath = path.concat(name);
+
+      // Calculate per-node font size based on % share of total
+      const nodeValue = value as number;
+      const pct = totalValue > 0 ? nodeValue / totalValue : 0;
+      let fontSize: number;
+      let lineHeight: number;
+      if (pct >= 0.25) {
+        fontSize = 32; lineHeight = 44;
+      } else if (pct >= 0.10) {
+        fontSize = 24; lineHeight = 34;
+      } else if (pct >= 0.04) {
+        fontSize = 18; lineHeight = 26;
+      } else if (pct >= 0.015) {
+        fontSize = 13; lineHeight = 20;
+      } else if (pct >= 0.005) {
+        fontSize = 10; lineHeight = 15;
+      } else {
+        fontSize = 8; lineHeight = 11;
+      }
+
       let item: TreemapSeriesNodeItemOption = {
         name,
         value,
@@ -193,6 +233,15 @@ export default function transformProps(
           color: colorFn(name, sliceId),
           borderWidth: BORDER_WIDTH,
           gapWidth: GAP_WIDTH,
+        },
+        label: {
+          color: '#ffffff',
+          fontSize,
+          lineHeight,
+          fontWeight: 'bold',
+          align: 'center',
+          verticalAlign: 'middle',
+          overflow: 'truncate',
         },
       };
       if (treeNode.children?.length) {
@@ -272,15 +321,23 @@ export default function transformProps(
         label: {
           ...labelProps,
           show: true,
+          align: 'center',
+          verticalAlign: 'middle',
+          fontWeight: 'bold',
         },
       },
       levels,
+      // fontSize/lineHeight are set per-node inside traverse() based on % share.
+      // These series-level defaults apply only to nodes without explicit label.
       label: {
         ...labelProps,
         show: showLabels,
-        position: labelPosition,
+        position: 'inside',
+        align: 'center',
+        verticalAlign: 'middle',
         formatter,
-        fontSize: LABEL_FONTSIZE,
+        fontWeight: 'bold',
+        overflow: 'truncate',
       },
       upperLabel: {
         ...labelProps,
@@ -288,6 +345,7 @@ export default function transformProps(
         formatter,
         textBorderColor: 'transparent',
         fontSize: LABEL_FONTSIZE,
+        overflow: 'truncate',
       },
       data: transformedData,
     },

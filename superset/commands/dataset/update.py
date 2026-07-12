@@ -18,11 +18,13 @@ from __future__ import annotations
 
 import logging
 from collections import Counter
+from datetime import datetime, timedelta, timezone
 from functools import partial
 from typing import Any, cast, Optional
 from uuid import UUID
 
 from flask_appbuilder.models.sqla import Model
+from flask_login import current_user
 from marshmallow import ValidationError
 from sqlalchemy.exc import SQLAlchemyError
 
@@ -89,7 +91,25 @@ class UpdateDatasetCommand(UpdateMixin, BaseCommand):
     def run(self) -> Model:
         self.validate()
         assert self._model
+        self._save_sql_history()
         return DatasetDAO.update(self._model, attributes=self._properties)
+
+    def _save_sql_history(self) -> None:
+        new_sql = self._properties.get("sql")
+        if not new_sql or new_sql == self._model.sql:
+            return
+        from superset import db
+        from superset.models.dataset_query_history import DatasetQueryHistory
+
+        utc_plus_7 = timezone(timedelta(hours=7))
+        user_id = getattr(current_user, "id", None)
+        history = DatasetQueryHistory(
+            dataset_id=self._model.id,
+            sql=self._model.sql or "",
+            changed_on=datetime.now(utc_plus_7).replace(tzinfo=None),
+            changed_by_fk=user_id,
+        )
+        db.session.add(history)
 
     def validate(self) -> None:
         exceptions: list[ValidationError] = []

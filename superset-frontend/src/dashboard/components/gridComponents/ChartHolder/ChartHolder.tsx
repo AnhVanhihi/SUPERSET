@@ -33,6 +33,7 @@ import ResizableContainer from 'src/dashboard/components/resizable/ResizableCont
 import getChartAndLabelComponentIdFromPath from 'src/dashboard/util/getChartAndLabelComponentIdFromPath';
 import useFilterFocusHighlightStyles from 'src/dashboard/util/useFilterFocusHighlightStyles';
 import { AntdThemeProvider } from '@superset-ui/core/components';
+import { ensureAppRoot } from 'src/utils/pathUtils';
 import { COLUMN_TYPE, ROW_TYPE } from 'src/dashboard/util/componentTypes';
 import {
   GRID_BASE_UNIT,
@@ -42,6 +43,122 @@ import {
 } from 'src/dashboard/util/constants';
 
 export const CHART_MARGIN = 32;
+const DEFAULT_ROTATOR_INTERVAL_MS = 60_000;
+const DEFAULT_ROTATOR_TRANSITION_MS = 900;
+
+type RotatorZoneConfig = {
+  chartIds: number[];
+  intervalMs: number;
+  transitionMs: number;
+  enabled: boolean;
+};
+
+function parseChartId(value: unknown): number | null {
+  const chartId =
+    typeof value === 'number'
+      ? value
+      : typeof value === 'string'
+        ? Number(value)
+        : Number.NaN;
+  return Number.isInteger(chartId) && chartId > 0 ? chartId : null;
+}
+
+function parseChartIds(value: unknown): number[] {
+  if (!Array.isArray(value)) {
+    return [];
+  }
+  return value.reduce<number[]>((chartIds, item) => {
+    const chartId = parseChartId(item);
+    if (chartId !== null && !chartIds.includes(chartId)) {
+      chartIds.push(chartId);
+    }
+    return chartIds;
+  }, []);
+}
+
+function parseRotatorZoneConfig(value: unknown): RotatorZoneConfig | null {
+  if (Array.isArray(value)) {
+    const chartIds = parseChartIds(value);
+    return chartIds.length > 1
+      ? {
+          chartIds,
+          intervalMs: DEFAULT_ROTATOR_INTERVAL_MS,
+          transitionMs: DEFAULT_ROTATOR_TRANSITION_MS,
+          enabled: true,
+        }
+      : null;
+  }
+
+  if (!value || typeof value !== 'object') {
+    return null;
+  }
+
+  const rawConfig = value as Record<string, unknown>;
+  const chartIds = parseChartIds(rawConfig.chartIds);
+  const intervalSeconds =
+    typeof rawConfig.intervalSeconds === 'number'
+      ? rawConfig.intervalSeconds
+      : Number(rawConfig.intervalSeconds);
+  const intervalMs =
+    typeof rawConfig.intervalMs === 'number'
+      ? rawConfig.intervalMs
+      : Number(rawConfig.intervalMs);
+  const normalizedIntervalMs = Number.isFinite(intervalMs)
+    ? intervalMs
+    : Number.isFinite(intervalSeconds)
+      ? intervalSeconds * 1000
+      : DEFAULT_ROTATOR_INTERVAL_MS;
+  const transitionSeconds =
+    typeof rawConfig.transitionSeconds === 'number'
+      ? rawConfig.transitionSeconds
+      : Number(rawConfig.transitionSeconds);
+  const transitionMs =
+    typeof rawConfig.transitionMs === 'number'
+      ? rawConfig.transitionMs
+      : Number(rawConfig.transitionMs);
+  const normalizedTransitionMs = Number.isFinite(transitionMs)
+    ? transitionMs
+    : Number.isFinite(transitionSeconds)
+      ? transitionSeconds * 1000
+      : DEFAULT_ROTATOR_TRANSITION_MS;
+
+  return chartIds.length > 1
+    ? {
+        chartIds,
+        intervalMs: Math.max(normalizedIntervalMs, 1000),
+        transitionMs: Math.max(normalizedTransitionMs, 0),
+        enabled: rawConfig.enabled !== false,
+      }
+    : null;
+}
+
+function getRotatorZoneConfig(
+  metadata: RootState['dashboardInfo']['metadata'] | undefined,
+  componentId: string,
+  chartId?: number,
+): RotatorZoneConfig | null {
+  const rotatorConfig = (metadata as Record<string, unknown> | undefined)
+    ?.dashboard_chart_rotator;
+  if (!rotatorConfig || typeof rotatorConfig !== 'object') {
+    return null;
+  }
+
+  const zoneConfig = rotatorConfig as Record<string, unknown>;
+  return (
+    parseRotatorZoneConfig(zoneConfig[componentId]) ||
+    (chartId !== undefined
+      ? parseRotatorZoneConfig(zoneConfig[String(chartId)])
+      : null)
+  );
+}
+
+function getHiddenChartIds(
+  metadata: RootState['dashboardInfo']['metadata'] | undefined,
+): number[] {
+  const hiddenChartIds = (metadata as Record<string, unknown> | undefined)
+    ?.dashboard_hidden_charts;
+  return parseChartIds(hiddenChartIds);
+}
 
 export interface ChartHolderProps {
   id: string;
@@ -106,8 +223,49 @@ const ChartHolder = ({
     }
   `;
   const { chartId } = component.meta;
-  const isFullSize = fullSizeChartId === chartId;
   const chartHolderRef = useRef<HTMLDivElement | null>(null);
+  const dashboardMetadata = useSelector(
+    (state: RootState) => state.dashboardInfo.metadata,
+  );
+  const rotatorConfig = useMemo(
+    () => getRotatorZoneConfig(dashboardMetadata, component.id, chartId),
+    [chartId, component.id, dashboardMetadata],
+  );
+  const hiddenChartIds = useMemo(
+    () => getHiddenChartIds(dashboardMetadata),
+    [dashboardMetadata],
+  );
+  const [rotatorIndex, setRotatorIndex] = useState(0);
+  const [isRotatorFading, setIsRotatorFading] = useState(false);
+  const rotatorChartIds = useMemo(() => {
+    if (!rotatorConfig?.enabled || chartId === undefined) {
+      return chartId ? [chartId] : [];
+    }
+    const chartIds = rotatorConfig.chartIds.includes(chartId)
+      ? rotatorConfig.chartIds
+      : [chartId, ...rotatorConfig.chartIds];
+    return chartIds.filter((id, index) => chartIds.indexOf(id) === index);
+  }, [chartId, rotatorConfig]);
+  const targetChartId =
+    rotatorChartIds[rotatorIndex % rotatorChartIds.length] ?? chartId;
+  const [activeChartId, setActiveChartId] = useState<number | undefined>(
+    targetChartId,
+  );
+  const activeSliceName = useSelector((state: RootState) =>
+    activeChartId
+      ? state.sliceEntities.slices[activeChartId]?.slice_name
+      : undefined,
+  );
+  const activeChartLoaded = useSelector((state: RootState) =>
+    activeChartId
+      ? Boolean(
+          state.sliceEntities.slices[activeChartId] && state.charts[activeChartId],
+        )
+      : false,
+  );
+  const isFullSize = fullSizeChartId === chartId;
+  const shouldHideComponent =
+    !editMode && chartId !== undefined && hiddenChartIds.includes(chartId);
 
   const focusHighlightStyles = useFilterFocusHighlightStyles(chartId ?? 0);
   const directPathToChild = useSelector(
@@ -129,6 +287,48 @@ const ChartHolder = ({
     () => getChartAndLabelComponentIdFromPath(directPathToChild ?? []) as any,
     [directPathToChild],
   );
+
+  useEffect(() => {
+    setRotatorIndex(0);
+    setActiveChartId(chartId);
+    setIsRotatorFading(false);
+  }, [rotatorConfig, chartId]);
+
+  useEffect(() => {
+    if (editMode || rotatorChartIds.length < 2 || !rotatorConfig?.enabled) {
+      return undefined;
+    }
+
+    const intervalId = window.setInterval(() => {
+      setRotatorIndex(index => (index + 1) % rotatorChartIds.length);
+    }, rotatorConfig.intervalMs);
+
+    return () => window.clearInterval(intervalId);
+  }, [editMode, rotatorChartIds.length, rotatorConfig]);
+
+  useEffect(() => {
+    if (targetChartId === activeChartId) {
+      return undefined;
+    }
+
+    if (editMode || !rotatorConfig?.enabled || rotatorConfig.transitionMs === 0) {
+      setActiveChartId(targetChartId);
+      setIsRotatorFading(false);
+      return undefined;
+    }
+
+    const halfTransitionMs = rotatorConfig.transitionMs / 2;
+    setIsRotatorFading(true);
+
+    const swapTimerId = window.setTimeout(() => {
+      setActiveChartId(targetChartId);
+      setIsRotatorFading(false);
+    }, halfTransitionMs);
+
+    return () => {
+      window.clearTimeout(swapTimerId);
+    };
+  }, [activeChartId, editMode, rotatorConfig, targetChartId]);
 
   // Calculate if the chart should be outlined
   useEffect(() => {
@@ -241,6 +441,74 @@ const ChartHolder = ({
     }));
   }, []);
 
+  const renderChartContent = useCallback(
+    () => {
+      if (activeChartId === undefined) {
+        return null;
+      }
+      const shouldRenderNativeChart =
+        activeChartId === chartId || activeChartLoaded;
+
+      return shouldRenderNativeChart ? (
+        <Chart
+          componentId={component.id}
+          id={activeChartId}
+          dashboardId={dashboardId}
+          width={chartWidth}
+          height={chartHeight}
+          sliceName={
+            component.meta.sliceNameOverride ||
+            activeSliceName ||
+            component.meta.sliceName ||
+            ''
+          }
+          updateSliceName={(_sliceId: number, name: string) =>
+            handleUpdateSliceName(name)
+          }
+          isComponentVisible={isComponentVisible}
+          handleToggleFullSize={handleToggleFullSize}
+          isFullSize={isFullSize}
+          setControlValue={handleExtraControl}
+          extraControls={extraControls}
+          isInView={isInView}
+          chartHolderRef={chartHolderRef}
+        />
+      ) : (
+        <iframe
+          title={`chart-${activeChartId}`}
+          src={ensureAppRoot(
+            `/explore/?slice_id=${activeChartId}&standalone=1&height=${chartHeight}`,
+          )}
+          width="100%"
+          height={chartHeight}
+          seamless
+          frameBorder="0"
+          scrolling="no"
+          style={{ border: 0, display: 'block' }}
+        />
+      );
+    },
+    [
+      activeChartId,
+      activeChartLoaded,
+      activeSliceName,
+      chartId,
+      chartHeight,
+      chartWidth,
+      component.id,
+      component.meta.sliceName,
+      component.meta.sliceNameOverride,
+      dashboardId,
+      extraControls,
+      handleExtraControl,
+      handleToggleFullSize,
+      handleUpdateSliceName,
+      isComponentVisible,
+      isFullSize,
+      isInView,
+    ],
+  );
+
   const renderChild = useCallback(
     ({ dragSourceRef }: { dragSourceRef?: ConnectDragSource }) => (
       <ResizableContainer
@@ -281,6 +549,7 @@ const ChartHolder = ({
             'dashboard-component-chart-holder',
             // The following class is added to support custom dashboard styling via the CSS editor
             `dashboard-chart-id-${chartId}`,
+            activeChartId ? `dashboard-active-chart-id-${activeChartId}` : null,
             outlinedComponentId ? 'fade-in' : 'fade-out',
           )}
         >
@@ -307,28 +576,17 @@ const ChartHolder = ({
                     }`}
               </style>
             )}
-            <Chart
-              componentId={component.id}
-              id={component.meta.chartId ?? 0}
-              dashboardId={dashboardId}
-              width={chartWidth}
-              height={chartHeight}
-              sliceName={
-                component.meta.sliceNameOverride ||
-                component.meta.sliceName ||
-                ''
-              }
-              updateSliceName={(_sliceId: number, name: string) =>
-                handleUpdateSliceName(name)
-              }
-              isComponentVisible={isComponentVisible}
-              handleToggleFullSize={handleToggleFullSize}
-              isFullSize={isFullSize}
-              setControlValue={handleExtraControl}
-              extraControls={extraControls}
-              isInView={isInView}
-              chartHolderRef={chartHolderRef}
-            />
+            <div
+              style={{
+                height: chartHeight,
+                opacity: isRotatorFading ? 0 : 1,
+                transition: rotatorConfig?.enabled
+                  ? `opacity ${rotatorConfig.transitionMs / 2}ms ease-in-out`
+                  : undefined,
+              }}
+            >
+              {renderChartContent()}
+            </div>
             {editMode && (
               <HoverMenu position="top">
                 <div data-test="dashboard-delete-component-button">
@@ -344,8 +602,7 @@ const ChartHolder = ({
       component.id,
       component.meta.height,
       component.meta.chartId,
-      component.meta.sliceNameOverride,
-      component.meta.sliceName,
+      activeChartId,
       parentComponent.type,
       columnWidth,
       widthMultiple,
@@ -360,18 +617,34 @@ const ChartHolder = ({
       chartId,
       outlinedComponentId,
       outlinedColumnName,
-      dashboardId,
-      chartWidth,
-      chartHeight,
-      handleUpdateSliceName,
-      isComponentVisible,
-      handleToggleFullSize,
-      handleExtraControl,
-      extraControls,
-      isInView,
       handleDeleteComponent,
+      isRotatorFading,
+      rotatorConfig,
+      chartHeight,
+      renderChartContent,
     ],
   );
+
+  if (shouldHideComponent) {
+    return (
+      <div
+        ref={chartHolderRef}
+        aria-hidden="true"
+        style={{
+          height: chartHeight,
+          left: -100000,
+          opacity: 0,
+          overflow: 'hidden',
+          pointerEvents: 'none',
+          position: 'absolute',
+          top: 0,
+          width: chartWidth,
+        }}
+      >
+        {renderChartContent()}
+      </div>
+    );
+  }
 
   return (
     <Draggable

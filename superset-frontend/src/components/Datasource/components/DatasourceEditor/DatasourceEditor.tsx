@@ -91,6 +91,7 @@ import Fieldset from '../Fieldset';
 import Field from '../Field';
 import { fetchSyncedColumns, updateColumns } from '../../utils';
 import DatasetUsageTab from './components/DatasetUsageTab';
+import QueryHistoryModal from './QueryHistoryModal';
 import {
   DEFAULT_FOLDERS_COUNT,
   isDefaultFolder,
@@ -282,6 +283,7 @@ interface DatasourceEditorState {
   metricSearchTerm: string;
   columnSearchTerm: string;
   calculatedColumnSearchTerm: string;
+  queryHistoryModalOpen: boolean;
 }
 
 interface AbortControllers {
@@ -967,6 +969,7 @@ class DatasourceEditor extends PureComponent<
       metricSearchTerm: '',
       columnSearchTerm: '',
       calculatedColumnSearchTerm: '',
+      queryHistoryModalOpen: false,
     };
 
     this.isComponentMounted = false;
@@ -1984,6 +1987,17 @@ class DatasourceEditor extends PureComponent<
                           display: flex;
                         `}
                       >
+                        {this.state.datasource.id && (
+                          <Button
+                            disabled={this.props.database?.isLoading}
+                            tooltip={t('View SQL query history')}
+                            buttonStyle="secondary"
+                            onClick={() => {
+                              this.setState({ queryHistoryModalOpen: true });
+                            }}
+                            icon={<Icons.HistoryOutlined iconSize="s" />}
+                          />
+                        )}
                         <Button
                           disabled={this.props.database?.isLoading}
                           tooltip={t('Open SQL Lab in a new tab')}
@@ -2352,6 +2366,7 @@ class DatasourceEditor extends PureComponent<
     const sortedMetrics = metrics?.length ? this.sortMetrics(metrics) : [];
 
     return (
+      <>
       <DatasourceContainer data-test="datasource-editor">
         {this.renderErrors()}
         <Alert
@@ -2564,6 +2579,15 @@ class DatasourceEditor extends PureComponent<
           ]}
         />
       </DatasourceContainer>
+      {this.state.queryHistoryModalOpen && this.state.datasource.id && (
+        <QueryHistoryModal
+          datasetId={this.state.datasource.id}
+          open={this.state.queryHistoryModalOpen}
+          onClose={() => this.setState({ queryHistoryModalOpen: false })}
+          onRestoreSQL={(sql: string) => this.onDatasourcePropChange('sql', sql)}
+        />
+      )}
+      </>
     );
   }
 

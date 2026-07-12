@@ -66,6 +66,8 @@ export default class SupersetClientClass {
 
   handleUnauthorized: () => void;
 
+  handleForbidden?: () => void;
+
   constructor({
     host,
     protocol,
@@ -79,6 +81,7 @@ export default class SupersetClientClass {
     guestToken = undefined,
     guestTokenHeaderName = 'X-GuestToken',
     unauthorizedHandler = undefined,
+    forbiddenHandler = undefined,
   }: ClientConfig = {}) {
     const url = new URL(`${protocol || 'https:'}//${host || 'localhost'}`);
     this.appRoot = appRoot;
@@ -106,6 +109,7 @@ export default class SupersetClientClass {
       unauthorizedHandler !== undefined
         ? unauthorizedHandler
         : defaultUnauthorizedHandlerForPrefix(this.appRoot);
+    this.handleForbidden = forbiddenHandler;
   }
 
   async init(force = false): CsrfPromise {
@@ -210,6 +214,9 @@ export default class SupersetClientClass {
     }).catch(res => {
       if (res?.status === 401 && !ignoreUnauthorized) {
         this.handleUnauthorized();
+      }
+      if (res?.status === 403) {
+        this.handleForbidden?.();
       }
       return Promise.reject(res);
     });
